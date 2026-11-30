@@ -1,0 +1,15 @@
+{
+  "description": "exact, rational arithmetic",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "t": [],
+    "width": 1.0,
+    "skew": 0.0
+  },
+  "output": {
+    "x": []
+  }
+}

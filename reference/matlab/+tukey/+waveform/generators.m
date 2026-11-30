@@ -36,6 +36,12 @@ function g = generators()
     % diric, from the Signal Processing Toolbox in R2025a:
     % - sin(n*x/2)/(n*sin(x/2)), and its limit where sin(x/2) is 0, as SciPy's
     %
+    % rectpuls and tripuls, from the Signal Processing Toolbox in R2025a:
+    % - SciPy has neither, so their vectors are exact, from SciPy's side
+    % - rectpuls(t, w) is 1 for -w/2 <= t < w/2, open on the right
+    % - tripuls(t, w, s) is a triangle of base w, peaking at s*w/2, closed at
+    %   both ends, so a skew of 1 gives 1 at t = w/2
+    %
     % not reproduced:
     % - hyperbolic: no MATLAB method
     % - quadratic with its vertex at t1: MATLAB's other shape evaluates the
@@ -45,10 +51,11 @@ function g = generators()
     % - logarithmic with f0 = f1: MATLAB divides by log(f1/f0) = 0
     categories = {"waveform/chirp", "waveform/square", "waveform/sawtooth", ...
                   "waveform/gausspulse", "waveform/gausspulse_cutoff", ...
-                  "waveform/sinc", "waveform/diric"};
+                  "waveform/sinc", "waveform/diric", "waveform/rectpuls", ...
+                  "waveform/tripuls"};
     runs = {@chirpVector, @squareVector, @sawtoothVector, ...
             @gaussPulseVector, @gaussPulseCutoffVector, @sincVector, ...
-            @diricVector};
+            @diricVector, @rectpulsVector, @tripulsVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -109,4 +116,17 @@ function [output, description] = diricVector(params)
     y = diric(params.x, params.n);
     output = struct("y", encode.vec(y));
     description = sprintf("diric(x, %d)", params.n);
+end
+
+function [output, description] = rectpulsVector(params)
+    x = rectpuls(params.t, params.width);
+    output = struct("x", encode.vec(x));
+    description = sprintf("rectpuls(t, %.17g)", params.width);
+end
+
+function [output, description] = tripulsVector(params)
+    x = tripuls(params.t, params.width, params.skew);
+    output = struct("x", encode.vec(x));
+    description = sprintf("tripuls(t, %.17g, %.17g)", params.width, ...
+                          params.skew);
 end

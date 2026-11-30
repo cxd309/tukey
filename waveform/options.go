@@ -182,6 +182,8 @@ const (
 	optionBandwidth
 	optionBandwidthLevel
 	optionCutoffLevel
+	optionWidth
+	optionSkew
 	optionCount // the number of options, keep last
 )
 
@@ -197,6 +199,8 @@ var optionNames = [optionCount]string{
 	optionBandwidth:      "Bandwidth",
 	optionBandwidthLevel: "BandwidthLevel",
 	optionCutoffLevel:    "CutoffLevel",
+	optionWidth:          "Width",
+	optionSkew:           "Skew",
 }
 
 // optionSet is a set of options, where optionSet[o] is whether o is in it.
@@ -231,6 +235,8 @@ type config struct {
 	bandwidth      float64   // a fraction of fc, given only with Bandwidth
 	bandwidthLevel float64   // in dB, given only with BandwidthLevel
 	cutoffLevel    float64   // in dB, given only with CutoffLevel
+	width          float64   // in seconds, given only with Width
+	skew           float64   // a fraction of half the width, given only with Skew
 	given          optionSet // which options were passed, so a waveform can reject the rest
 }
 
@@ -242,6 +248,38 @@ func newConfig(waveform string, opts []Option, accepted optionSet) (cfg config, 
 	}
 	if rejected := cfg.given.without(accepted); len(rejected) > 0 {
 		err = fmt.Errorf("%w: %s doesn't apply to %s", ErrInvalidOption, strings.Join(rejected, ", "), waveform)
+	}
+	return
+}
+
+// Width sets a pulse's width, centred on t = 0:
+// RectPuls's, or the base of TriPuls's triangle.
+// It's 1 second by default, and must be above 0 and finite.
+//
+// Units: width seconds
+//
+// Equivalent to:
+//   - matlab rectpuls and tripuls w
+func Width(width float64) (option Option) {
+	option = func(c *config) {
+		c.width = width
+		c.given[optionWidth] = true
+	}
+	return
+}
+
+// Skew sets where TriPuls peaks, at s·w/2 for Width w:
+// 0 is symmetric, -1 jumps to its peak at -w/2 and falls from there, and 1 rises to its peak and drops at w/2.
+// It's 0 by default, and must be between -1 and 1.
+//
+// Units: s is a fraction of half the width
+//
+// Equivalent to:
+//   - matlab tripuls s
+func Skew(s float64) (option Option) {
+	option = func(c *config) {
+		c.skew = s
+		c.given[optionSkew] = true
 	}
 	return
 }

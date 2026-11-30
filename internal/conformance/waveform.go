@@ -399,3 +399,70 @@ func unitImpulseOutputs(v unitImpulseVector) (outputs []Output, err error) {
 	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X}}
 	return
 }
+
+type rectPulsVector struct {
+	reference.Meta
+	Params struct {
+		T     []float64 `json:"t"`
+		Width float64   `json:"width"`
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// RectPuls, measured on both architectures.
+// The SciPy vectors are exact, as SciPy has none, and tukey matches them exactly.
+//
+// MATLAB's edges sit an ULP to the left of the exact ones,
+// so it's 1 at the float64 just below -w/2 and 0 at the one just below w/2, on every edges grid.
+// Those vectors are left out of its suite, and it matches exactly on the rest.
+var (
+	rectPulsSciPySuite  = newSuite("RectPuls", reference.SourceSciPy, "waveform/rectpuls", reference.Tolerance{}, rectPulsOutputs)
+	rectPulsMATLABSuite = newSuiteOf("RectPuls", reference.SourceMATLAB, "waveform/rectpuls", reference.Tolerance{},
+		rectPulsOutputs, func(file string) bool { return !strings.HasPrefix(file, "edges_") })
+)
+
+// rectPulsOutputs pairs RectPuls's output with a vector's.
+func rectPulsOutputs(v rectPulsVector) (outputs []Output, err error) {
+	x, err := waveform.RectPuls(v.Params.T, waveform.Width(v.Params.Width))
+	if err != nil {
+		return nil, err
+	}
+	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
+	return
+}
+
+type triPulsVector struct {
+	reference.Meta
+	Params struct {
+		T     []float64 `json:"t"`
+		Width float64   `json:"width"`
+		Skew  float64   `json:"skew"`
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// TriPuls, measured on both architectures.
+// The SciPy vectors are exact, computed in rational arithmetic and rounded once, as SciPy has none,
+// and tukey matches them exactly, its double-double sides rounding once too.
+//
+// MATLAB's tripuls is closed at both ends, as tukey's, and within 1.3e-16 of it, on corners_w0.3_s-1.
+// Tolerance: about 10 times the worst.
+var (
+	triPulsSciPySuite  = newSuite("TriPuls", reference.SourceSciPy, "waveform/tripuls", tolerance(2e-15), triPulsOutputs)
+	triPulsMATLABSuite = newSuite("TriPuls", reference.SourceMATLAB, "waveform/tripuls", tolerance(2e-15), triPulsOutputs)
+)
+
+// triPulsOutputs pairs TriPuls's output with a vector's.
+func triPulsOutputs(v triPulsVector) (outputs []Output, err error) {
+	x, err := waveform.TriPuls(v.Params.T, waveform.Width(v.Params.Width), waveform.Skew(v.Params.Skew))
+	if err != nil {
+		return nil, err
+	}
+	// Scale 1, the pulse's peak, so samples near its feet are measured against it
+	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
+	return
+}
