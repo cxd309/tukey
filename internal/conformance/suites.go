@@ -91,6 +91,7 @@ var Suites = slices.Concat(
 		gaussPulseSciPySuite,
 		gaussPulseCutoffSciPySuite,
 		toneSciPySuite,
+		sincSciPySuite,
 	},
 	windowSuites(reference.SourceSciPy),
 
@@ -169,6 +170,7 @@ var Suites = slices.Concat(
 		sawtoothMATLABSuite,
 		gaussPulseMATLABSuite,
 		gaussPulseCutoffMATLABSuite,
+		sincMATLABSuite,
 	},
 	windowSuites(reference.SourceMATLAB),
 )

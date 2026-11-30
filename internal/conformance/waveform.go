@@ -285,3 +285,42 @@ func toneOutputs(v toneVector) (outputs []Output, err error) {
 	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
 	return
 }
+
+type sincVector struct {
+	reference.Meta
+	Params struct {
+		X []float64 `json:"x"`
+	} `json:"params"`
+	Output struct {
+		Y []float64 `json:"y"`
+	} `json:"output"`
+}
+
+// Sinc, measured on both architectures.
+// The SciPy vectors are the exact sinc, computed with mpmath at 50 digits and rounded once, rather than numpy's output,
+// and tukey is measured against each value, as sinc decays as 1/x and is exactly 0 at the integers.
+// tukey is within an ULP of them on every vector, worst on tiny, and exact at the integers,
+// where numpy.sinc is 3.5e-10 away, relative, on the large grid, and up to 7.1e-17 at the integers,
+// as it rounds π·x before the sine.
+//
+// MATLAB's sinc gives the same 7.1e-17 at the integers, where tukey's 0 is exact,
+// so its vectors are measured against sinc's peak of 1, where it's 1.7e-16 from tukey, on unit.
+// Tolerance: about 10 times the worst.
+var (
+	sincSciPySuite  = newSuite("Sinc", reference.SourceSciPy, "waveform/sinc", tolerance(2e-15), sincOutputs)
+	sincMATLABSuite = newSuite("Sinc", reference.SourceMATLAB, "waveform/sinc", tolerance(2e-15), sincPeakOutputs)
+)
+
+// sincOutputs pairs Sinc's output with a vector's, measured against each value.
+func sincOutputs(v sincVector) (outputs []Output, err error) {
+	y := waveform.Sinc(v.Params.X)
+	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y}}
+	return
+}
+
+// sincPeakOutputs pairs Sinc's output with a vector's, measured against sinc's peak of 1.
+func sincPeakOutputs(v sincVector) (outputs []Output, err error) {
+	y := waveform.Sinc(v.Params.X)
+	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y, Scale: 1}}
+	return
+}

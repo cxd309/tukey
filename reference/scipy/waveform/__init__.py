@@ -3,6 +3,7 @@
 from waveform.chirp import generate_chirp
 from waveform.gausspulse import generate_gausspulse
 from waveform.sawtooth import generate_sawtooth
+from waveform.sinc import generate_sinc
 from waveform.square import generate_square
 from waveform.sweep_poly import generate_sweep_poly
 from waveform.tone import generate_tone
@@ -15,4 +16,5 @@ GENERATORS = [
     generate_sawtooth,
     generate_gausspulse,
     generate_tone,
+    generate_sinc,
 ]

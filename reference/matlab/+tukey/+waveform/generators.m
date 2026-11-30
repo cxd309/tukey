@@ -30,6 +30,9 @@ function g = generators()
     % - the cutoff is gauspuls("cutoff", fc, bw, bwr, tpr), where the envelope
     %   falls to tpr dB, sqrt(-2*tv*log(10^(tpr/20)))
     %
+    % sinc, from the Signal Processing Toolbox in R2025a:
+    % - the normalised sinc, sin(pi*x)/(pi*x), and 1 at x = 0, as SciPy's
+    %
     % not reproduced:
     % - hyperbolic: no MATLAB method
     % - quadratic with its vertex at t1: MATLAB's other shape evaluates the
@@ -38,9 +41,10 @@ function g = generators()
     %   SciPy's sweep less a constant phase, and on a column it's reversed
     % - logarithmic with f0 = f1: MATLAB divides by log(f1/f0) = 0
     categories = {"waveform/chirp", "waveform/square", "waveform/sawtooth", ...
-                  "waveform/gausspulse", "waveform/gausspulse_cutoff"};
+                  "waveform/gausspulse", "waveform/gausspulse_cutoff", ...
+                  "waveform/sinc"};
     runs = {@chirpVector, @squareVector, @sawtoothVector, ...
-            @gaussPulseVector, @gaussPulseCutoffVector};
+            @gaussPulseVector, @gaussPulseCutoffVector, @sincVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -89,4 +93,10 @@ function [output, description] = gaussPulseCutoffVector(params)
     format = "gauspuls(""cutoff"", %.17g, %.17g, %.17g, %.17g)";
     description = sprintf(format, params.fc, params.bw, params.bwr, ...
                           params.tpr);
+end
+
+function [output, description] = sincVector(params)
+    y = sinc(params.x);
+    output = struct("y", encode.vec(y));
+    description = "sinc(x)";
 end
