@@ -252,3 +252,36 @@ func gaussPulseCutoffOutputs(v gaussPulseCutoffVector) (outputs []Output, err er
 	outputs = []Output{{Name: "tc", Got: []float64{tc}, Want: v.Output.Tc}}
 	return
 }
+
+type toneVector struct {
+	reference.Meta
+	Params struct {
+		T   []float64 `json:"t"`
+		F   float64   `json:"f"`
+		Phi float64   `json:"phi"`
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// Tone, measured on both architectures.
+// The SciPy vectors are the exact tone, computed with mpmath at 50 digits and rounded once,
+// as scipy.signal has no tone, and checked there against the exact constant chirp.
+// tukey is within an ULP of them on every vector, worst on audio,
+// where numpy's cos(2*pi*f*t + phi) is up to 4.6e-7 away on the long grid,
+// as it rounds 2·pi·f·t, which loses digits as f·t grows.
+// Tolerance: about 10 times the worst.
+// MATLAB has none.
+var toneSciPySuite = newSuite("Tone", reference.SourceSciPy, "waveform/tone", tolerance(2e-15), toneOutputs)
+
+// toneOutputs pairs Tone's output with a vector's.
+func toneOutputs(v toneVector) (outputs []Output, err error) {
+	x, err := waveform.Tone(v.Params.T, v.Params.F, waveform.Phase(v.Params.Phi))
+	if err != nil {
+		return nil, err
+	}
+	// Scale 1, same as Chirp
+	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
+	return
+}

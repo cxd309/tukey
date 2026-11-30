@@ -87,7 +87,7 @@ func VertexAtT1() (option Option) {
 	return
 }
 
-// Phase starts the waveform's cosine at phi degrees rather than 0, so 90 is a sine wave and -90 its negative.
+// Phase starts the waveform's cosine at phi degrees rather than 0, so -90 is a sine wave and 90 its negative.
 //
 // Units: phi is in degrees
 //

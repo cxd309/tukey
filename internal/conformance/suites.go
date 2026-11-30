@@ -90,6 +90,7 @@ var Suites = slices.Concat(
 		sawtoothSciPySuite,
 		gaussPulseSciPySuite,
 		gaussPulseCutoffSciPySuite,
+		toneSciPySuite,
 	},
 	windowSuites(reference.SourceSciPy),
 

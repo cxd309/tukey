@@ -5,6 +5,7 @@ from waveform.gausspulse import generate_gausspulse
 from waveform.sawtooth import generate_sawtooth
 from waveform.square import generate_square
 from waveform.sweep_poly import generate_sweep_poly
+from waveform.tone import generate_tone
 
 # every waveform generator, each writes 1 or more categories
 GENERATORS = [
@@ -13,4 +14,5 @@ GENERATORS = [
     generate_square,
     generate_sawtooth,
     generate_gausspulse,
+    generate_tone,
 ]
