@@ -5,7 +5,7 @@ import "fmt"
 // UnitImpulse returns n samples of a unit impulse, 0 everywhere apart from 1 at index.
 // Unlike the other waveforms it takes a length rather than sample times, as it's a sequence, not a function of t.
 //
-//	x, err := waveform.UnitImpulse(1024, 512) // an impulse at the centre, scipy's idx='mid'
+//	x, err := waveform.UnitImpulse(1024, 512) // an impulse at the centre, idx='mid' in scipy
 //
 // Units:
 //   - n is a count of samples

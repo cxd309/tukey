@@ -42,8 +42,10 @@ func TestSawtoothShapes(t *testing.T) {
 
 // A tiny negative t is just before the end of a period, so a rising ramp is just below 1,
 // where SciPy's t % 2π rounds up to 2π and gives NaN.
+// -0 isn't negative, it's the start of a period, so it's -1.
+// It needs math.Copysign, as the literal -0.0 is +0 in Go.
 func TestSawtoothTinyNegative(t *testing.T) {
-	x, err := Sawtooth([]float64{-1e-300, -1e-20, -0.0})
+	x, err := Sawtooth([]float64{-1e-300, -1e-20, math.Copysign(0, -1)})
 	require.NoError(t, err)
 	assert.Equal(t, []float64{1, 1, -1}, x)
 }
