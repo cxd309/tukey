@@ -1,0 +1,4 @@
+{"description": "gmonopuls(t, 1000)", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "t": [],
+    "fc": 1000.0
+  }, "output": {"x": []}}

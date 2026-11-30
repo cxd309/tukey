@@ -42,6 +42,11 @@ function g = generators()
     % - tripuls(t, w, s) is a triangle of base w, peaking at s*w/2, closed at
     %   both ends, so a skew of 1 gives 1 at t = w/2
     %
+    % gmonopuls, from the Signal Processing Toolbox in R2025a:
+    % - SciPy has none, so its vectors are exact, from SciPy's side
+    % - gmonopuls(t, fc) is 2*sqrt(e)*pi*fc*t.*exp(-2*(pi*fc*t).^2), peaking at
+    %   1 at t = 1/(2*pi*fc)
+    %
     % not reproduced:
     % - hyperbolic: no MATLAB method
     % - quadratic with its vertex at t1: MATLAB's other shape evaluates the
@@ -52,10 +57,11 @@ function g = generators()
     categories = {"waveform/chirp", "waveform/square", "waveform/sawtooth", ...
                   "waveform/gausspulse", "waveform/gausspulse_cutoff", ...
                   "waveform/sinc", "waveform/diric", "waveform/rectpuls", ...
-                  "waveform/tripuls"};
+                  "waveform/tripuls", "waveform/gmonopuls"};
     runs = {@chirpVector, @squareVector, @sawtoothVector, ...
             @gaussPulseVector, @gaussPulseCutoffVector, @sincVector, ...
-            @diricVector, @rectpulsVector, @tripulsVector};
+            @diricVector, @rectpulsVector, @tripulsVector, ...
+            @gmonopulsVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -129,4 +135,10 @@ function [output, description] = tripulsVector(params)
     output = struct("x", encode.vec(x));
     description = sprintf("tripuls(t, %.17g, %.17g)", params.width, ...
                           params.skew);
+end
+
+function [output, description] = gmonopulsVector(params)
+    x = gmonopuls(params.t, params.fc);
+    output = struct("x", encode.vec(x));
+    description = sprintf("gmonopuls(t, %.17g)", params.fc);
 end

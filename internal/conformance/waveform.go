@@ -466,3 +466,35 @@ func triPulsOutputs(v triPulsVector) (outputs []Output, err error) {
 	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
 	return
 }
+
+type gMonoPulsVector struct {
+	reference.Meta
+	Params struct {
+		T  []float64 `json:"t"`
+		Fc float64   `json:"fc"`
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// GMonoPuls, measured on both architectures.
+// The SciPy vectors are exact, computed with mpmath at 50 digits and rounded once, as SciPy has none.
+//
+// MATLAB's gmonopuls is 3.3e-16 from tukey, on low_fc1.
+// Tolerance: about 10 times the worst.
+var (
+	gMonoPulsSciPySuite  = newSuite("GMonoPuls", reference.SourceSciPy, "waveform/gmonopuls", tolerance(2e-15), gMonoPulsOutputs)
+	gMonoPulsMATLABSuite = newSuite("GMonoPuls", reference.SourceMATLAB, "waveform/gmonopuls", tolerance(4e-15), gMonoPulsOutputs)
+)
+
+// gMonoPulsOutputs pairs GMonoPuls's output with a vector's.
+func gMonoPulsOutputs(v gMonoPulsVector) (outputs []Output, err error) {
+	x, err := waveform.GMonoPuls(v.Params.T, v.Params.Fc)
+	if err != nil {
+		return nil, err
+	}
+	// Scale 1, the pulse's peak, so samples out in the tails are measured against it
+	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X, Scale: 1}}
+	return
+}

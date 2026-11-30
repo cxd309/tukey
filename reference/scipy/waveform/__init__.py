@@ -3,6 +3,7 @@
 from waveform.chirp import generate_chirp
 from waveform.diric import generate_diric
 from waveform.gausspulse import generate_gausspulse
+from waveform.gmonopuls import generate_gmonopuls
 from waveform.rectpuls import generate_rectpuls
 from waveform.sawtooth import generate_sawtooth
 from waveform.sinc import generate_sinc
@@ -25,4 +26,5 @@ GENERATORS = [
     generate_unit_impulse,
     generate_rectpuls,
     generate_tripuls,
+    generate_gmonopuls,
 ]

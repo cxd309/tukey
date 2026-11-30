@@ -96,6 +96,7 @@ var Suites = slices.Concat(
 		unitImpulseSciPySuite,
 		rectPulsSciPySuite,
 		triPulsSciPySuite,
+		gMonoPulsSciPySuite,
 	},
 	windowSuites(reference.SourceSciPy),
 
@@ -179,6 +180,7 @@ var Suites = slices.Concat(
 		diricRoundedMATLABSuite,
 		rectPulsMATLABSuite,
 		triPulsMATLABSuite,
+		gMonoPulsMATLABSuite,
 	},
 	windowSuites(reference.SourceMATLAB),
 )
