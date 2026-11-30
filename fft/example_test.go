@@ -3,18 +3,22 @@ package fft_test
 import (
 	"fmt"
 	"log"
-	"math"
 	"math/cmplx"
 
 	"github.com/cxd309/tukey/fft"
+	"github.com/cxd309/tukey/waveform"
 )
 
 func ExampleForwardReal() {
-	// one second of a 50 Hz tone, sampled at 1 kHz
+	// one second of a 50 Hz sine, sampled at 1 kHz
 	const fs, n = 1000.0, 1000
-	x := make([]float64, n)
-	for i := range x {
-		x[i] = math.Sin(2 * math.Pi * 50 * float64(i) / fs)
+	t, err := waveform.Timebase(n, fs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	x, err := waveform.Tone(t, 50, waveform.Phase(-90))
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	spectrum, err := fft.ForwardReal(x)
