@@ -324,3 +324,51 @@ func sincPeakOutputs(v sincVector) (outputs []Output, err error) {
 	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y, Scale: 1}}
 	return
 }
+
+type diricVector struct {
+	reference.Meta
+	Params struct {
+		X []float64 `json:"x"`
+		N int       `json:"n"`
+	} `json:"params"`
+	Output struct {
+		Y []float64 `json:"y"`
+	} `json:"output"`
+}
+
+// Diric, measured on both architectures.
+// The SciPy vectors are the exact Dirichlet function, computed with mpmath at 50 digits and rounded once,
+// rather than scipy.special.diric's output.
+// tukey is within 2 ULP of them on every vector, worst on large_x,
+// where scipy.special.diric is up to 2.4e-9 away near the peaks and 1.2e-7 on large_x, as it rounds n·x/2 before the sine,
+// and returns exactly ±1 where |sin(x/2)| < 1e-7.
+//
+// MATLAB's diric matches SciPy's to rounding on these vectors, so on the peaks, large_x and huge grids
+// it's up to 1.2e-7 away, on large_x, and those vectors have a looser suite of their own.
+// On the rest it's worst at 3.8e-14, on unit_n3, as SciPy's.
+// Tolerance: about 10 times the worst.
+var (
+	diricSciPySuite  = newSuite("Diric", reference.SourceSciPy, "waveform/diric", tolerance(5e-15), diricOutputs)
+	diricMATLABSuite = newSuiteOf("Diric", reference.SourceMATLAB, "waveform/diric", tolerance(4e-13), diricOutputs,
+		func(file string) bool { return !isRoundedDiric(file) })
+	diricRoundedMATLABSuite = newSuiteOf("Diric (rounded)", reference.SourceMATLAB, "waveform/diric", tolerance(2e-6),
+		diricOutputs, isRoundedDiric)
+)
+
+// isRoundedDiric reports whether a vector is one where rounding n·x/2 costs MATLAB many digits:
+// around the peaks, where the numerator and denominator are both small, and far from 0.
+func isRoundedDiric(file string) (ok bool) {
+	ok = strings.HasPrefix(file, "peaks_") || strings.HasPrefix(file, "large_x_") || strings.HasPrefix(file, "huge_")
+	return
+}
+
+// diricOutputs pairs Diric's output with a vector's.
+func diricOutputs(v diricVector) (outputs []Output, err error) {
+	y, err := waveform.Diric(v.Params.X, v.Params.N)
+	if err != nil {
+		return nil, err
+	}
+	// Scale 1, the peak, as the function swings between -1 and 1
+	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y, Scale: 1}}
+	return
+}

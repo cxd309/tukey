@@ -33,6 +33,9 @@ function g = generators()
     % sinc, from the Signal Processing Toolbox in R2025a:
     % - the normalised sinc, sin(pi*x)/(pi*x), and 1 at x = 0, as SciPy's
     %
+    % diric, from the Signal Processing Toolbox in R2025a:
+    % - sin(n*x/2)/(n*sin(x/2)), and its limit where sin(x/2) is 0, as SciPy's
+    %
     % not reproduced:
     % - hyperbolic: no MATLAB method
     % - quadratic with its vertex at t1: MATLAB's other shape evaluates the
@@ -42,9 +45,10 @@ function g = generators()
     % - logarithmic with f0 = f1: MATLAB divides by log(f1/f0) = 0
     categories = {"waveform/chirp", "waveform/square", "waveform/sawtooth", ...
                   "waveform/gausspulse", "waveform/gausspulse_cutoff", ...
-                  "waveform/sinc"};
+                  "waveform/sinc", "waveform/diric"};
     runs = {@chirpVector, @squareVector, @sawtoothVector, ...
-            @gaussPulseVector, @gaussPulseCutoffVector, @sincVector};
+            @gaussPulseVector, @gaussPulseCutoffVector, @sincVector, ...
+            @diricVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -99,4 +103,10 @@ function [output, description] = sincVector(params)
     y = sinc(params.x);
     output = struct("y", encode.vec(y));
     description = "sinc(x)";
+end
+
+function [output, description] = diricVector(params)
+    y = diric(params.x, params.n);
+    output = struct("y", encode.vec(y));
+    description = sprintf("diric(x, %d)", params.n);
 end

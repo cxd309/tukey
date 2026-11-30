@@ -1,6 +1,7 @@
 """Reference vectors for tukey/waveform: scipy.signal's waveforms"""
 
 from waveform.chirp import generate_chirp
+from waveform.diric import generate_diric
 from waveform.gausspulse import generate_gausspulse
 from waveform.sawtooth import generate_sawtooth
 from waveform.sinc import generate_sinc
@@ -17,4 +18,5 @@ GENERATORS = [
     generate_gausspulse,
     generate_tone,
     generate_sinc,
+    generate_diric,
 ]
