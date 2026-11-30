@@ -93,6 +93,7 @@ var Suites = slices.Concat(
 		toneSciPySuite,
 		sincSciPySuite,
 		diricSciPySuite,
+		unitImpulseSciPySuite,
 	},
 	windowSuites(reference.SourceSciPy),
 

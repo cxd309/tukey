@@ -372,3 +372,30 @@ func diricOutputs(v diricVector) (outputs []Output, err error) {
 	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y, Scale: 1}}
 	return
 }
+
+type unitImpulseVector struct {
+	reference.Meta
+	Params struct {
+		N     int `json:"n"`
+		Index int `json:"index"`
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// UnitImpulse, measured on both architectures.
+// The SciPy vectors are scipy.signal.unit_impulse's own output, which is exact, and tukey matches it exactly.
+// MATLAB has none.
+var unitImpulseSciPySuite = newSuite("UnitImpulse", reference.SourceSciPy, "waveform/unit_impulse",
+	reference.Tolerance{}, unitImpulseOutputs)
+
+// unitImpulseOutputs pairs UnitImpulse's output with a vector's.
+func unitImpulseOutputs(v unitImpulseVector) (outputs []Output, err error) {
+	x, err := waveform.UnitImpulse(v.Params.N, v.Params.Index)
+	if err != nil {
+		return nil, err
+	}
+	outputs = []Output{{Name: "x", Got: x, Want: v.Output.X}}
+	return
+}

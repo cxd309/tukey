@@ -187,15 +187,16 @@ const (
 
 // optionNames names each option, for error messages.
 var optionNames = [optionCount]string{
-	optionLinear:      "Linear",
-	optionQuadratic:   "Quadratic",
-	optionLogarithmic: "Logarithmic",
-	optionHyperbolic:  "Hyperbolic",
-	optionVertexAtT1:  "VertexAtT1",
-	optionPhase:       "Phase",
-	optionDuty:        "Duty",
-	optionBandwidth:   "BandwidthLevel",
-	optionCutoffLevel: "CutoffLevel",
+	optionLinear:         "Linear",
+	optionQuadratic:      "Quadratic",
+	optionLogarithmic:    "Logarithmic",
+	optionHyperbolic:     "Hyperbolic",
+	optionVertexAtT1:     "VertexAtT1",
+	optionPhase:          "Phase",
+	optionDuty:           "Duty",
+	optionBandwidth:      "Bandwidth",
+	optionBandwidthLevel: "BandwidthLevel",
+	optionCutoffLevel:    "CutoffLevel",
 }
 
 // optionSet is a set of options, where optionSet[o] is whether o is in it.

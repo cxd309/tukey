@@ -8,6 +8,7 @@ from waveform.sinc import generate_sinc
 from waveform.square import generate_square
 from waveform.sweep_poly import generate_sweep_poly
 from waveform.tone import generate_tone
+from waveform.unit_impulse import generate_unit_impulse
 
 # every waveform generator, each writes 1 or more categories
 GENERATORS = [
@@ -19,4 +20,5 @@ GENERATORS = [
     generate_tone,
     generate_sinc,
     generate_diric,
+    generate_unit_impulse,
 ]
