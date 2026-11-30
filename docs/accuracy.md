@@ -75,6 +75,31 @@ MATLAB's windows without a periodic form are checked symmetric only.
 `Chebwin` evaluates a Chebyshev polynomial of degree n-1 near ±1, where an ULP of difference in its argument is magnified,
 and SciPy and MATLAB differ from each other by as much.
 
+## waveform
+
+Checked from t = 0 to long runs, out to 10^6 seconds and ten seconds of audio, and at each waveform's edges, peaks and tails.
+Figures are relative to each waveform's peak of 1, except `Sinc`'s against SciPy, which is relative to each value.
+
+| Function           | Against SciPy | Against MATLAB |
+| ------------------ | ------------- | -------------- |
+| `Chirp`            | 2.2e-16 *     | 1.3e-10        |
+| `SweepPoly`        | 2.2e-16 *     | no equivalent  |
+| `Tone`             | 2.2e-16 *     | no equivalent  |
+| `Square`           | exact         | exact          |
+| `Sawtooth`         | 2.5e-32 *     | 9.0e-15        |
+| `GaussPulse`       | 2.2e-16 *     | 1.1e-15        |
+| `GaussPulseCutoff` | exact *       | 2.5e-16        |
+| `RectPuls`         | exact *       | exact          |
+| `TriPuls`          | exact *       | 1.3e-16        |
+| `GMonoPuls`        | 7.0e-321 *    | 3.3e-16        |
+| `UnitImpulse`      | exact         | no equivalent  |
+| `Sinc`             | 2.2e-16 *     | 1.7e-16        |
+| `Diric`            | 4.4e-16 *     | 1.2e-7         |
+
+SciPy has no `Tone`, `RectPuls`, `TriPuls` or `GMonoPuls`, so their SciPy side is the exact answer.
+`GMonoPuls` matches its exact vectors on every sample but a few in its tails that are already subnormal, 7.0e-321 off.
+`Timebase` is tested in Go against the exact quotient i/fs rounded once, and matches it on every sample.
+
 ## dsp
 
 ### Filter design
@@ -200,6 +225,11 @@ These are why some comparisons are against the exact answer.
 - `group_delay` gives 0 at a zero on the unit circle, and is 3% off for `butter(8, 0.01)`.
 - `savgol_filter` fits raw powers of the positions by `lstsq`, 1e-12 off at n = 21, and wrong by 21% at n = 101, degree 10.
 - `medfilt` only zero-pads, and handles NaN however it happens to sort.
+- `chirp` and `sweep_poly` take the cosine of the phase in radians, which loses digits as it grows,
+  1.8e-10 and 1.2e-10 off over ten seconds of audio.
+- `numpy.sinc` rounds π·x before the sine, 3.5e-10 off near x = 10^6 relative to the value there.
+- `diric` rounds n·x/2 before the sine, and returns exactly ±1 near its peaks, up to 2.4e-9 off there and 1.2e-7 near x = 10^6.
+- `sawtooth` at width 1 gives NaN for a tiny negative t, where its `%` rounds up to 2π.
 
 ## Where MATLAB is off
 
@@ -218,6 +248,11 @@ These set the larger figures against MATLAB.
 - The RMS `envelope` is 4.5e-15 from the exactly summed answer, where `Envelope` is within 1e-15 of it.
 - `findsignal` rounds at the scale of the sums of squares, so its perfect matches can be up to 2^-29 rather than 0.
 - `spectrogram` at a frequency vector is 2.4e-13 from the exact sums, even at the FFT's own bins.
+- `chirp` loses digits as its phase grows, the same as SciPy's, 1.3e-10 off over ten seconds of audio,
+  and 8.0e-14 at worst over a single sweep.
+- `diric` rounds n·x/2 the same as SciPy's, 1.2e-7 off near x = 10^6, and within 3.8e-14 away from its peaks and large x.
+- `sinc` gives up to 7.1e-17 at the integers, where the exact answer is 0, so it's compared relative to the peak.
+- `sawtooth` scales t to a fraction of a cycle before its ramps, 9.0e-15 off.
 
 ## Not compared
 
@@ -229,6 +264,8 @@ These set the larger figures against MATLAB.
 - MATLAB's `grpdelay` on `butter(8, 0.01)`'s (b, a), which is 7.3% off.
 - MATLAB's `medfilt1` at a midpoint of two subnormals, and `sgolayfilt` at n = 101, degree 10, which are in a suite of their own.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
+- MATLAB's `square` and `sawtooth` at the samples one ULP beyond -4π and -2π, where its `mod` and `rem` put a time
+  within round-off of 2π·k on the other side of an edge, and `rectpuls` at its edges' neighbours, which it puts an ULP to the left.
 
 ## Measuring it yourself
 

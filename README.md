@@ -12,13 +12,14 @@ Named after [John Tukey](https://en.wikipedia.org/wiki/John_Tukey), co-inventor 
 
 ## Packages
 
-The library is three packages, mirroring SciPy, each usable on its own:
+The library is four packages, mirroring SciPy, each usable on its own:
 
-| Package        | Mirrors                | For                                                               |
-| -------------- | ---------------------- | ----------------------------------------------------------------- |
-| `tukey/fft`    | `scipy.fft`            | FFTs of any length                                                |
-| `tukey/window` | `scipy.signal.windows` | Window functions                                                  |
-| `tukey/dsp`    | `scipy.signal`         | Filter design and filtering, spectral estimation, peaks, analysis |
+| Package          | Mirrors                  | For                                                               |
+| ---------------- | ------------------------ | ----------------------------------------------------------------- |
+| `tukey/fft`      | `scipy.fft`              | FFTs of any length                                                |
+| `tukey/window`   | `scipy.signal.windows`   | Window functions                                                  |
+| `tukey/waveform` | `scipy.signal` waveforms | Test signals: chirps, tones, square waves and pulses              |
+| `tukey/dsp`      | `scipy.signal`           | Filter design and filtering, spectral estimation, peaks, analysis |
 
 ## Usage
 
@@ -34,6 +35,14 @@ import "github.com/cxd309/tukey/window"
 
 w, err := window.Hann(1024, window.Periodic()) // periodic, for spectral analysis
 k, err := window.Kaiser(64, 8.6)               // symmetric, for filter design
+```
+
+```go
+import "github.com/cxd309/tukey/waveform"
+
+t, err := waveform.Timebase(96000, 48000)                        // 2 seconds at 48 kHz
+x, err := waveform.Chirp(t, 20, 2, 20e3, waveform.Logarithmic()) // a 20 Hz to 20 kHz sweep
+s, err := waveform.Tone(t, 440, waveform.Phase(-90))             // a 440 Hz sine
 ```
 
 ```go

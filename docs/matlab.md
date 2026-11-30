@@ -6,13 +6,14 @@ How to port existing applications from MATLAB or how to use tukey for engineers 
 
 ## Packages
 
-tukey is three packages, each usable on its own:
+tukey is four packages, each usable on its own:
 
-| Package        | For                                                                         | MATLAB                                            |
-| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
-| `tukey/fft`    | [Fourier transforms](#fft)                                                  | `fft`, `ifft` and their helpers                   |
-| `tukey/window` | [window functions](#window)                                                 | `hann`, `kaiser` and the other windows            |
-| `tukey/dsp`    | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `butter`, `filtfilt`, `findpeaks`, `pwelch`, etc. |
+| Package          | For                                                                         | MATLAB                                            |
+| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
+| `tukey/fft`      | [Fourier transforms](#fft)                                                  | `fft`, `ifft` and their helpers                   |
+| `tukey/window`   | [window functions](#window)                                                 | `hann`, `kaiser` and the other windows            |
+| `tukey/waveform` | [test signals](#waveform)                                                   | `chirp`, `square`, `gauspuls`, `sinc`, etc.       |
+| `tukey/dsp`      | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `butter`, `filtfilt`, `findpeaks`, `pwelch`, etc. |
 
 ## The basics
 
@@ -69,6 +70,44 @@ Most windows have the same name.
 - `taylorwin` takes its sidelobe level as negative dB and doesn't normalise, so pass `-sll` and `window.Unnormalised()`.
 - `hanning` is the Hann window without its zero ends.
 - At n = 1 every window is `[1]`, where `taylorwin` evaluates its formula.
+
+## waveform
+
+Each waveform takes the sample times `t`, the same as MATLAB, and `waveform.Timebase` builds them.
+
+| MATLAB                                      | tukey                                                                                                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `t = (0:n-1)/fs`                            | `t, err := waveform.Timebase(n, fs)`                                                                                                            |
+| `y = chirp(t, f0, t1, f1)`                  | `x, err := waveform.Chirp(t, f0, t1, f1)`                                                                                                       |
+| `chirp(t, f0, t1, f1, 'quadratic')`         | `waveform.Chirp(t, f0, t1, f1, waveform.Quadratic())`                                                                                           |
+| `chirp(t, f0, t1, f1, 'logarithmic')`       | `waveform.Chirp(t, f0, t1, f1, waveform.Logarithmic())`                                                                                         |
+| `chirp(t, f0, t1, f1, method, phi)`         | `waveform.Chirp(t, f0, t1, f1, method, waveform.Phase(phi))`                                                                                    |
+| `cos(2*pi*f*t)`                             | `x, err := waveform.Tone(t, f)`                                                                                                                 |
+| `y = square(t, duty)`                       | `x, err := waveform.Square(t, waveform.Duty(duty/100))`                                                                                         |
+| `y = sawtooth(t, width)`                    | `x, err := waveform.Sawtooth(t, waveform.Duty(width))`                                                                                          |
+| `[yi, yq, ye] = gauspuls(t, fc, bw, bwr)`   | `p, err := waveform.GaussPulse(t, fc, waveform.Bandwidth(bw), waveform.BandwidthLevel(bwr))`, then `p.InPhase`, `p.Quadrature` and `p.Envelope` |
+| `tc = gauspuls('cutoff', fc, bw, bwr, tpr)` | `tc, err := waveform.GaussPulseCutoff(fc, waveform.Bandwidth(bw), waveform.BandwidthLevel(bwr), waveform.CutoffLevel(tpr))`                     |
+| `y = rectpuls(t, w)`                        | `x, err := waveform.RectPuls(t, waveform.Width(w))`                                                                                             |
+| `y = tripuls(t, w, s)`                      | `x, err := waveform.TriPuls(t, waveform.Width(w), waveform.Skew(s))`                                                                            |
+| `y = gmonopuls(t, fc)`                      | `x, err := waveform.GMonoPuls(t, fc)`                                                                                                           |
+| `y = sinc(x)`                               | `y := waveform.Sinc(x)`                                                                                                                         |
+| `y = diric(x, n)`                           | `y, err := waveform.Diric(x, n)`                                                                                                                |
+
+### Differences to note:
+
+- `Duty` is a fraction of the period, where `square` takes a percentage, so `square(t, 25)` is `Duty(0.25)`.
+- The phase of `Chirp` and `Tone` retains accuracy however long the signal,
+  where `chirp` is 1.3e-10 off over ten seconds of audio, and `cos(2*pi*f*t)` 2.9e-7 at t = 10^6 s.
+- `Sinc` and `Diric` reduce their arguments exactly,
+  so `Sinc` is exactly 0 at the integers, where `sinc` gives up to 7.1e-17, and `diric` is up to 1.2e-7 off near x = 10^6.
+- `RectPuls`'s edges are exact, -w/2 ≤ t < w/2, where `rectpuls`'s sit an ULP to the left.
+- `GaussPulse` and `GMonoPuls` take `fc` with no default, where MATLAB defaults to 1 kHz.
+- `GaussPulse`, `GMonoPuls` and `Sinc` give 0 at an infinite time, their limit, where MATLAB gives NaN.
+- `chirp`'s `'quadratic'` with its other shape, `'convex'` for an up sweep, isn't supported,
+  as it depends on how `t` is laid out.
+- `gmonopuls('cutoff', fc)` isn't supported, as it's 1/(π·fc), the time between the pulse's two peaks.
+- `UnitImpulse(n, i)` has no MATLAB function, it's `[zeros(1, i), 1, zeros(1, n-i-1)]` with a 0-based `i`.
+- `Hyperbolic()`, `VertexAtT1()` and `SweepPoly` give sweeps that `chirp` doesn't have.
 
 ## dsp
 

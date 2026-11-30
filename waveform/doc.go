@@ -85,7 +85,7 @@
 //     in place of SciPy's retquad and retenv flags
 //   - GaussPulse and GMonoPuls take fc with no default, where SciPy and MATLAB default to 1 kHz
 //   - the pulses and Sinc give 0 at an infinite time, their limit, where SciPy, NumPy and MATLAB give NaN
-//   - Sawtooth at Duty(1) gives -1 for a tiny negative t, where SciPy's sawtooth gives NaN
+//   - Sawtooth at Duty(1) gives 1 for a tiny negative t, the end of the ramp, where SciPy's sawtooth gives NaN
 //   - RectPuls's edges are exact, -w/2 ≤ t < w/2, where MATLAB's rectpuls sits an ULP to the left
 //   - TriPuls is closed at both ends, same as MATLAB, so at a Skew of ±1 it keeps its peak of 1 where it jumps
 //   - UnitImpulse takes its index from the start,
