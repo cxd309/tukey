@@ -12,10 +12,7 @@ import (
 // The sweep is Linear by default, or Quadratic, Logarithmic or Hyperbolic,
 // and carries on past t1 and before 0.
 //
-//	t := make([]float64, 1000)
-//	for i := range t {
-//		t[i] = float64(i) / 1000 // one second at 1 kHz
-//	}
+//	t, err := waveform.Timebase(1000, 1000) // 1 second at 1kHz
 //	x, err := waveform.Chirp(t, 10, 1, 200) // 10 Hz to 200 Hz
 //
 // The phase φ is in cycles and computed in double-double arithmetic,
