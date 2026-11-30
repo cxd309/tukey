@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/cxd309/tukey/dsp"
+	"github.com/cxd309/tukey/waveform"
 	"github.com/cxd309/tukey/window"
 )
 
@@ -90,12 +91,23 @@ func ExampleHzToNyquist() {
 }
 
 func ExampleWelch() {
-	// two tones, at 62.5 Hz and 187.5 Hz, sampled at 1 kHz for 4 s
+	// two sines, at 62.5 Hz and 187.5 Hz, sampled at 1 kHz for 4 s
 	const fs = 1000.0
-	x := make([]float64, 4000)
+	t, err := waveform.Timebase(4000, fs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	low, err := waveform.Tone(t, 62.5, waveform.Phase(-90))
+	if err != nil {
+		log.Fatal(err)
+	}
+	high, err := waveform.Tone(t, 187.5, waveform.Phase(-90))
+	if err != nil {
+		log.Fatal(err)
+	}
+	x := make([]float64, len(t))
 	for i := range x {
-		t := float64(i) / fs
-		x[i] = math.Sin(2*math.Pi*62.5*t) + 0.5*math.Sin(2*math.Pi*187.5*t)
+		x[i] = low[i] + 0.5*high[i]
 	}
 
 	// ScalingSpectrum reads each tone's power, A²/2, at its peak
@@ -139,10 +151,21 @@ func ExampleFindPeaks() {
 func ExampleEnvelope() {
 	// a 50 Hz tone whose amplitude swings between 0.5 and 1.5 twice a second, sampled at 1 kHz for 1 s
 	const fs = 1000.0
-	x := make([]float64, 1000)
+	t, err := waveform.Timebase(1000, fs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	carrier, err := waveform.Tone(t, 50)
+	if err != nil {
+		log.Fatal(err)
+	}
+	swing, err := waveform.Tone(t, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	x := make([]float64, len(t))
 	for i := range x {
-		t := float64(i) / fs
-		x[i] = (1 + 0.5*math.Cos(2*math.Pi*2*t)) * math.Cos(2*math.Pi*50*t)
+		x[i] = (1 + 0.5*swing[i]) * carrier[i]
 	}
 
 	upper, _, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())
@@ -150,7 +173,7 @@ func ExampleEnvelope() {
 		log.Fatal(err)
 	}
 	for _, i := range []int{0, 125, 250} {
-		fmt.Printf("t = %.3f s: %.2f\n", float64(i)/fs, upper[i])
+		fmt.Printf("t = %.3f s: %.2f\n", t[i], upper[i])
 	}
 	// Output:
 	// t = 0.000 s: 1.50
@@ -194,12 +217,23 @@ func ExampleConvolve() {
 		log.Fatal(err)
 	}
 
-	// filter a slow tone with a fast one on top, keeping x's length
-	x := make([]float64, 1000)
-	slow := make([]float64, len(x))
+	// filter a slow sine with a fast one on top, keeping x's length,
+	// at 0.01 and 0.3 cycles per sample, so the times are the sample indices
+	t, err := waveform.Timebase(1000, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+	slow, err := waveform.Tone(t, 0.01, waveform.Phase(-90))
+	if err != nil {
+		log.Fatal(err)
+	}
+	fast, err := waveform.Tone(t, 0.3, waveform.Phase(-90))
+	if err != nil {
+		log.Fatal(err)
+	}
+	x := make([]float64, len(t))
 	for i := range x {
-		slow[i] = math.Sin(math.Pi * 0.02 * float64(i))
-		x[i] = slow[i] + math.Sin(math.Pi*0.6*float64(i))
+		x[i] = slow[i] + fast[i]
 	}
 	y, err := dsp.Convolve(x, h, dsp.ConvolveSame())
 	if err != nil {

@@ -1,0 +1,16 @@
+{
+  "description": "scipy.signal.unit_impulse(1, 0)",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "n": 1,
+    "index": 0
+  },
+  "output": {
+    "x": [
+      1.0
+    ]
+  }
+}

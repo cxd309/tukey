@@ -6,13 +6,14 @@ How to port existing applications from SciPy, or how to use tukey for engineers 
 
 ## Packages
 
-tukey is three packages, each usable on its own, mirroring SciPy's:
+tukey is four packages, each usable on its own, mirroring SciPy's:
 
-| Package        | For                                                                         | SciPy                                                         |
-| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `tukey/fft`    | [Fourier transforms](#fft)                                                  | `scipy.fft`                                                   |
-| `tukey/window` | [window functions](#window)                                                 | `scipy.signal.windows`                                        |
-| `tukey/dsp`    | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `scipy.signal`, and NumPy's `sum`, `percentile`, `diff`, etc. |
+| Package          | For                                                                         | SciPy                                                         |
+| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `tukey/fft`      | [Fourier transforms](#fft)                                                  | `scipy.fft`                                                   |
+| `tukey/window`   | [window functions](#window)                                                 | `scipy.signal.windows`                                        |
+| `tukey/waveform` | [test signals](#waveform)                                                   | `scipy.signal`'s waveforms, and `numpy.sinc`                  |
+| `tukey/dsp`      | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `scipy.signal`, and NumPy's `sum`, `percentile`, `diff`, etc. |
 
 ## The basics
 
@@ -67,6 +68,44 @@ Every `scipy.signal.windows` window has the same name in Go's style, e.g. `black
 
 - Symmetric windows are exactly symmetric, where SciPy's are to within a few ULP.
 - `dpss` isn't supported.
+
+## waveform
+
+Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timebase` builds them.
+
+| SciPy or NumPy                                                | tukey                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `numpy.arange(n) / fs`                                        | `t, err := waveform.Timebase(n, fs)`                                                      |
+| `chirp(t, f0, t1, f1)`                                        | `x, err := waveform.Chirp(t, f0, t1, f1)`                                                 |
+| `chirp(t, f0, t1, f1, method='logarithmic')`                  | `waveform.Chirp(t, f0, t1, f1, waveform.Logarithmic())`                                   |
+| `chirp(t, f0, t1, f1, method='quadratic', vertex_zero=False)` | `waveform.Chirp(t, f0, t1, f1, waveform.Quadratic(), waveform.VertexAtT1())`              |
+| `chirp(t, f0, t1, f1, phi=phi)`                               | `waveform.Chirp(t, f0, t1, f1, waveform.Phase(phi))`                                      |
+| `sweep_poly(t, poly)`                                         | `x, err := waveform.SweepPoly(t, poly)`                                                   |
+| `numpy.cos(2 * numpy.pi * f * t)`                             | `x, err := waveform.Tone(t, f)`                                                           |
+| `square(t, duty)`                                             | `x, err := waveform.Square(t, waveform.Duty(duty))`                                       |
+| `sawtooth(t, width)`                                          | `x, err := waveform.Sawtooth(t, waveform.Duty(width))`                                    |
+| `gausspulse(t, fc, retquad=True, retenv=True)`                | `p, err := waveform.GaussPulse(t, fc)`, then `p.InPhase`, `p.Quadrature` and `p.Envelope` |
+| `gausspulse(t, fc, bw, bwr)`                                  | `waveform.GaussPulse(t, fc, waveform.Bandwidth(bw), waveform.BandwidthLevel(bwr))`        |
+| `gausspulse('cutoff', fc, tpr=tpr)`                           | `tc, err := waveform.GaussPulseCutoff(fc, waveform.CutoffLevel(tpr))`                     |
+| `unit_impulse(n, idx)`                                        | `x, err := waveform.UnitImpulse(n, idx)`                                                  |
+| `unit_impulse(n, 'mid')`                                      | `waveform.UnitImpulse(n, n/2)`                                                            |
+| `numpy.sinc(x)`                                               | `y := waveform.Sinc(x)`                                                                   |
+| `scipy.special.diric(x, n)`                                   | `y, err := waveform.Diric(x, n)`                                                          |
+
+### Differences to note:
+
+- The phase of `Chirp`, `SweepPoly` and `Tone` keeps its accuracy however long the signal,
+  where `chirp` is 1.8e-10 off over ten seconds of audio, and `numpy.cos(2*numpy.pi*f*t)` 2.9e-7 at t = 10^6 s.
+- `Sinc` and `Diric` reduce their arguments exactly,
+  where `numpy.sinc` is 3.5e-10 off near x = 10^6, and `diric` up to 2.4e-9 near its peaks.
+- `GaussPulse` returns its three parts together, in place of `retquad` and `retenv`,
+  and takes `fc` with no default, where `gausspulse` defaults to 1000 Hz.
+- A `Duty` outside 0 to 1 is an error, where `square` and `sawtooth` return NaN.
+- `GaussPulse` and `Sinc` give 0 at an infinite time, their limit, where SciPy and NumPy give NaN.
+- `Sawtooth` with `Duty(1)` gives 1 for a tiny negative t, the end of the ramp, where `sawtooth` gives NaN.
+- `UnitImpulse` takes its index from the start, so a negative `idx` isn't supported.
+- `chirp`'s `complex=True` isn't supported.
+- `RectPuls`, `TriPuls` and `GMonoPuls` have no SciPy equivalent, see [Coming from MATLAB](matlab.md#waveform).
 
 ## dsp
 

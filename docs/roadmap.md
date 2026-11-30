@@ -20,6 +20,7 @@ What tukey has, and what's planned or not.
 | v0.10   | Filter design breadth  | `Cheby1`, `Cheby2`, `Ellip`, `Bessel`, order selection, `IIRNotch`, `IIRPeak`, `FIRWin`, `GroupDelay`, `Convolve`, `Correlate`, `MedFilt`, `SavGolFilter` |
 | v0.11   | MATLAB compatibility   | `BySection` and `MATLABPadLen`, matching MATLAB's `filtfilt(sos, g, x)`                                                                                   |
 | v1.0    | Stable API             | code, documentation and API reviewed for consistency, intended to be stable from here                                                                     |
+| v1.1    | Waveforms              | `tukey/waveform`: `Chirp`, `SweepPoly`, `Tone`, `Square`, `Sawtooth`, the pulses, `Sinc`, `Diric` and `Timebase`, keeping their phase exact               |
 
 ## Planned
 
@@ -33,6 +34,8 @@ Valuable, and planned as demand appears, in no particular order.
   `ResamplePoly`, `Decimate` and `UpFirDn`.
 - Spectral analysis:
   `ISTFT`, the inverse of `STFT`, and `CSD`, `Coherence` and `LombScargle`.
+- Waveforms:
+  noise, white and coloured, and a complex `Chirp`, the same as SciPy's `chirp(complex=True)`.
 - MATLAB options not yet supported:
   `findsignal`'s `'Normalization'`, `'Metric'`, `'TimeAlignment'`, `'MaxDistance'` and `'MaxNumSegments'`,
   `xcorr`'s normalisations,
@@ -51,5 +54,6 @@ Valuable, and planned as demand appears, in no particular order.
 - Parks-McClellan FIR design, `remez`, unless it's asked for.
 - Analog filter design output.
 - The `dpss` window, which is an eigenvalue problem.
-- Audio input and output, file formats, hardware and modulation.
+- Audio input and output, file formats, hardware and modulation, including MATLAB's `vco`.
+- MATLAB's `pulstran`, a train of a prototype pulse, which is clearer written by the caller from `waveform`'s pulses.
 - Checking a filter's stability by default, the way SciPy and MATLAB do by default.
