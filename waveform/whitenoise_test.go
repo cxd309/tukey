@@ -75,7 +75,7 @@ func TestWhiteNoiseInvalidLength(t *testing.T) {
 
 // WhiteNoise takes Seed only.
 func TestWhiteNoiseInvalidOption(t *testing.T) {
-	for _, opt := range []Option{Phase(90), Duty(0.5), Width(1), Kasdin(), FFTShaping()} {
+	for _, opt := range []Option{Phase(90), Duty(0.5), Width(1), Kasdin(), FFTShaping(), KasdinTaps(64)} {
 		_, err := WhiteNoise(10, opt)
 		assert.ErrorIs(t, err, ErrInvalidOption)
 	}

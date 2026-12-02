@@ -114,11 +114,79 @@ func TestColouredNoiseMethod(t *testing.T) {
 		require.NoError(t, err)
 		return x
 	}
-	kasdin, fftShaped := colour(Kasdin()), colour(FFTShaping())
+	kasdin, fftShaped, truncated := colour(Kasdin()), colour(FFTShaping()), colour(KasdinTaps(64))
 	assert.NotEqual(t, kasdin, fftShaped)
+	assert.NotEqual(t, kasdin, truncated)
 	assert.Equal(t, kasdin, colour())
 	assert.Equal(t, fftShaped, colour(Kasdin(), FFTShaping()))
 	assert.Equal(t, kasdin, colour(FFTShaping(), Kasdin()))
+	assert.Equal(t, truncated, colour(FFTShaping(), KasdinTaps(64)))
+	assert.Equal(t, fftShaped, colour(KasdinTaps(0), FFTShaping()), "an m that isn't used isn't checked")
+}
+
+// KasdinTaps(64) above an alpha of 0, and KasdinTaps(256) below, match the statistics measured from MATLAB R2025a's
+// dsp.ColoredNoise with Color "custom", which truncates the filter the same way, over 20 seeds of 2^16 samples.
+// Each is the mean over the seeds of a Welch spectrum with a 4096-sample periodic Hann window, fs = 1:
+// the fitted log-log slope from 8 bins up to fs/4, the slope from 8 bins up to fs/128 where the truncation shows,
+// and the density around fs/6 as a fraction of white noise's.
+// The bounds are about 3 standard errors of the difference between the two means.
+// Measured: worst differences 0.004 in the whole slope, 0.049 in the low slope at alpha = -2, and 0.016 in the level.
+func TestColouredNoiseKasdinTapsMATLAB(t *testing.T) {
+	const n, segment, seeds = 1 << 16, 4096, 20
+	hann, err := window.Hann(segment, window.Periodic())
+	require.NoError(t, err)
+	tests := []struct {
+		alpha                float64
+		m                    int
+		wholeSlope, lowSlope float64
+		level                float64
+	}{
+		{0.5, 64, -0.496, -0.620, 0.987},
+		{1.5, 64, -1.466, -1.760, 1.002},
+		{-1, 256, 0.973, 0.986, 0.989},
+		{-2, 256, 1.947, 2.044, 1.006},
+	}
+	for _, test := range tests {
+		var wholeSlope, lowSlope, level float64
+		for seed := uint64(1); seed <= seeds; seed++ {
+			x, err := ColouredNoise(n, test.alpha, Seed(seed), KasdinTaps(test.m))
+			require.NoError(t, err)
+			psd, err := dsp.Welch(x, 1, hann)
+			require.NoError(t, err)
+			var wholeF, wholeP, lowF, lowP []float64
+			var sixth float64
+			var count int
+			for i, f := range psd.Frequencies {
+				logF, logP := math.Log10(f), math.Log10(psd.Power[i])
+				if f >= 8.0/segment && f <= 0.25 {
+					wholeF, wholeP = append(wholeF, logF), append(wholeP, logP)
+				}
+				if f >= 8.0/segment && f <= 1.0/128 {
+					lowF, lowP = append(lowF, logF), append(lowP, logP)
+				}
+				if math.Abs(f-1.0/6) < 0.01 {
+					sixth += psd.Power[i]
+					count++
+				}
+			}
+			_, slope := lineFit(wholeF, wholeP)
+			wholeSlope += slope / seeds
+			_, slope = lineFit(lowF, lowP)
+			lowSlope += slope / seeds
+			level += sixth / float64(count) / 2 / seeds // white noise's one-sided density is 2
+		}
+		assert.InDelta(t, test.wholeSlope, wholeSlope, 0.02, "alpha %g: slope up to fs/4", test.alpha)
+		assert.InDelta(t, test.lowSlope, lowSlope, 0.15, "alpha %g: slope up to fs/128", test.alpha)
+		assert.InDelta(t, test.level, level, 0.05, "alpha %g: level at fs/6", test.alpha)
+	}
+}
+
+// KasdinTaps needs at least 1 coefficient.
+func TestColouredNoiseInvalidTaps(t *testing.T) {
+	for _, m := range []int{0, -1, math.MinInt} {
+		_, err := ColouredNoise(10, 1, KasdinTaps(m))
+		assert.ErrorIs(t, err, ErrInvalidLength, "m %d", m)
+	}
 }
 
 // The same seed repeats the same samples, and no seed gives different ones each call.
@@ -163,7 +231,7 @@ func TestColouredNoiseInvalidLength(t *testing.T) {
 	}
 }
 
-// ColouredNoise takes Seed, Kasdin and FFTShaping only.
+// ColouredNoise takes Seed, Kasdin, FFTShaping and KasdinTaps only.
 func TestColouredNoiseInvalidOption(t *testing.T) {
 	for _, opt := range []Option{Phase(90), Duty(0.5), Width(1)} {
 		_, err := ColouredNoise(10, 1, opt)
@@ -189,9 +257,9 @@ func lineFit(x, y []float64) (mean, slope float64) {
 	return
 }
 
-// Kasdin and FFTShaping apply to coloured noise only.
+// Kasdin, FFTShaping and KasdinTaps apply to coloured noise only.
 func TestNoiseMethodInvalidElsewhere(t *testing.T) {
-	for _, opt := range []Option{Kasdin(), FFTShaping()} {
+	for _, opt := range []Option{Kasdin(), FFTShaping(), KasdinTaps(64)} {
 		_, err := Tone([]float64{0}, 440, opt)
 		assert.ErrorIs(t, err, ErrInvalidOption, "Tone")
 		_, err = Chirp([]float64{0}, 1, 1, 2, opt)

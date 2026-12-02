@@ -198,6 +198,26 @@ func Kasdin() (option Option) {
 	return
 }
 
+// KasdinTaps colours noise by Kasdin's filter truncated to m coefficients in the same way as matlab.
+// For an alpha above 0 it truncates the filter's inverse, (1 - z^-1)^(alpha/2), and runs it as an all-pole filter.
+// For an alpha below 0 it truncates the filter itself and runs it as an FIR filter.
+// Below about fs/m the spectrum departs from 1/f^alpha.
+// m must be at least 1.
+//
+// Units: m is a count of coefficients
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise with Color "custom", which is KasdinTaps(64) for an alpha above 0,
+//     and KasdinTaps(256) below, except at an alpha of 1 or 2, where it uses its own pink or brown filter
+func KasdinTaps(m int) (option Option) {
+	option = func(c *config) {
+		c.noise = noiseKasdinTaps
+		c.taps = m
+		c.given[optionKasdinTaps] = true
+	}
+	return
+}
+
 // FFTShaping colours noise by scaling a white noise spectrum by (2πf)^(-alpha/2), with f as a fraction of the sample rate.
 // The spectrum follows 1/f^alpha at every frequency up to fs/2, with nothing at 0Hz.
 // It matches Kasdin's level at low frequencies.
@@ -231,6 +251,7 @@ const (
 	optionSkew
 	optionSeed
 	optionKasdin
+	optionKasdinTaps
 	optionFFTShaping
 	optionCount // the number of options, keep last
 )
@@ -251,6 +272,7 @@ var optionNames = [optionCount]string{
 	optionSkew:           "Skew",
 	optionSeed:           "Seed",
 	optionKasdin:         "Kasdin",
+	optionKasdinTaps:     "KasdinTaps",
 	optionFFTShaping:     "FFTShaping",
 }
 
@@ -282,6 +304,7 @@ type noiseMethod int
 
 const (
 	noiseKasdin noiseMethod = iota
+	noiseKasdinTaps
 	noiseFFTShaping
 )
 
@@ -298,6 +321,7 @@ type config struct {
 	width          float64   // in seconds, given only with Width
 	skew           float64   // a fraction of half the width, given only with Skew
 	seed           uint64    // given only with Seed
+	taps           int       // a count of coefficients, given only with KasdinTaps
 	given          optionSet // which options were passed, so a waveform can reject the rest
 }
 

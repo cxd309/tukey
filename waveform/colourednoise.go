@@ -31,9 +31,9 @@ import (
 //   - x is dimensionless, from driving noise of variance 1
 //
 // Returns:
-//   - ErrInvalidLength for an n below 0
+//   - ErrInvalidLength for an n below 0, or a KasdinTaps m below 1
 //   - ErrInvalidParameter for an alpha that isn't between -2 and 2
-//   - ErrInvalidOption for an option not in Seed, Kasdin or FFTShaping
+//   - ErrInvalidOption for an option not in Seed, Kasdin, KasdinTaps or FFTShaping
 //
 // Equivalent to:
 //   - MATLAB dsp.ColoredNoise with Color "custom" and InverseFrequencyPower alpha,
@@ -51,6 +51,7 @@ func colouredNoise(name string, n int, alpha float64, opts []Option) (x []float6
 	cfg, err := newConfig(name, opts, optionSet{
 		optionSeed:       true,
 		optionKasdin:     true,
+		optionKasdinTaps: true,
 		optionFFTShaping: true,
 	})
 	if err != nil {
@@ -59,10 +60,15 @@ func colouredNoise(name string, n int, alpha float64, opts []Option) (x []float6
 	if n < 0 {
 		return nil, fmt.Errorf("%w: %s's n is %d, must be at least 0", ErrInvalidLength, name, n)
 	}
+	if cfg.noise == noiseKasdinTaps && cfg.taps < 1 {
+		return nil, fmt.Errorf("%w: %s's KasdinTaps m is %d, must be at least 1", ErrInvalidLength, name, cfg.taps)
+	}
 	w := cfg.whiteNoise(n)
 	switch cfg.noise {
 	case noiseKasdin:
 		x = kasdin(w, alpha)
+	case noiseKasdinTaps:
+		x = kasdinTaps(w, alpha, cfg.taps)
 	case noiseFFTShaping:
 		x = fftShaping(w, alpha)
 	}

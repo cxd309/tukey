@@ -25,6 +25,27 @@ func kasdin(w []float64, alpha float64) (x []float64) {
 	return
 }
 
+// kasdinTaps filters the white noise w by Kasdin's filter truncated to m coefficients, starting from rest.
+// For an alpha above 0 it truncates the filter's inverse, (1 - z^-1)^(alpha/2), and runs it as an all-pole filter.
+// For an alpha below 0 it truncates the filter itself, (1 - z^-1)^(-alpha/2), and runs it as an FIR filter.
+// At an alpha of 0 the filter is 1, so w is returned as is.
+func kasdinTaps(w []float64, alpha float64, m int) (x []float64) {
+	if alpha == 0 || len(w) == 0 {
+		x = w
+		return
+	}
+	var err error
+	if alpha > 0 {
+		x, err = dsp.Filter([]float64{1}, kasdinCoefficients(-alpha, m), w)
+	} else {
+		x, err = dsp.Filter(kasdinCoefficients(alpha, m), []float64{1}, w)
+	}
+	if err != nil {
+		panic(err) // the coefficients are finite, at least 1 long and start with 1, so Filter really shouldn't fail
+	}
+	return
+}
+
 // kasdinCoefficients is the first m terms of the impulse response of
 //
 //	(1 - z^-1)^(-alpha/2)
