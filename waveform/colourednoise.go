@@ -33,7 +33,7 @@ import (
 // Returns:
 //   - ErrInvalidLength for an n below 0
 //   - ErrInvalidParameter for an alpha that isn't between -2 and 2
-//   - ErrInvalidOption for an option other than Seed
+//   - ErrInvalidOption for an option not in Seed, Kasdin or FFTShaping
 //
 // Equivalent to:
 //   - MATLAB dsp.ColoredNoise with Color "custom" and InverseFrequencyPower alpha,
@@ -48,13 +48,23 @@ func ColouredNoise(n int, alpha float64, opts ...Option) (x []float64, err error
 // colouredNoise is n samples of white noise from the options' generator, through Kasdin's filter at alpha.
 // name is the calling function's, so that errors can be more descriptive on their source.
 func colouredNoise(name string, n int, alpha float64, opts []Option) (x []float64, err error) {
-	cfg, err := newConfig(name, opts, optionSet{optionSeed: true})
+	cfg, err := newConfig(name, opts, optionSet{
+		optionSeed:       true,
+		optionKasdin:     true,
+		optionFFTShaping: true,
+	})
 	if err != nil {
 		return nil, err
 	}
 	if n < 0 {
 		return nil, fmt.Errorf("%w: %s's n is %d, must be at least 0", ErrInvalidLength, name, n)
 	}
-	x = kasdin(cfg.whiteNoise(n), alpha)
+	w := cfg.whiteNoise(n)
+	switch cfg.noise {
+	case noiseKasdin:
+		x = kasdin(w, alpha)
+	case noiseFFTShaping:
+		x = fftShaping(w, alpha)
+	}
 	return
 }

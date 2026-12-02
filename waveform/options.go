@@ -183,6 +183,36 @@ func Seed(seed uint64) (option Option) {
 	return
 }
 
+// Kasdin colours noise by passing white noise through Kasdin's filter, (1-z^-1)^(-alpha/2), at full length.
+// It's the default option.
+// The spectrum follows 1/f^alpha down to the lowest frequency, up to about fs/4.
+// The filter starts from rest, so for an alpha near 1 the first samples are quiter that the rest.
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise, which truncates the filter, so its low-frequency slope differs
+func Kasdin() (option Option) {
+	option = func(c *config) {
+		c.noise = noiseKasdin
+		c.given[optionKasdin] = true
+	}
+	return
+}
+
+// FFTShaping colours noise by scaling a white noise spectrum by (2πf)^(-alpha/2), with f as a fraction of the sample rate.
+// The spectrum follows 1/f^alpha at every frequency up to fs/2, with nothing at 0Hz.
+// It matches Kasdin's level at low frequencies.
+// The noise is periodic so it has no start-up transient and loops without a jump.
+//
+// Equivalent to:
+//   - MATLAB and scipy have no equivalent
+func FFTShaping() (option Option) {
+	option = func(c *config) {
+		c.noise = noiseFFTShaping
+		c.given[optionFFTShaping] = true
+	}
+	return
+}
+
 // optionKind identifies an Option, for checking which apply to a waveform.
 type optionKind int
 
@@ -200,6 +230,8 @@ const (
 	optionWidth
 	optionSkew
 	optionSeed
+	optionKasdin
+	optionFFTShaping
 	optionCount // the number of options, keep last
 )
 
@@ -218,6 +250,8 @@ var optionNames = [optionCount]string{
 	optionWidth:          "Width",
 	optionSkew:           "Skew",
 	optionSeed:           "Seed",
+	optionKasdin:         "Kasdin",
+	optionFFTShaping:     "FFTShaping",
 }
 
 // optionSet is a set of options, where optionSet[o] is whether o is in it.
@@ -243,9 +277,18 @@ const (
 	sweepHyperbolic
 )
 
+// noiseMethod is how coloured noise is shaped from white noise
+type noiseMethod int
+
+const (
+	noiseKasdin noiseMethod = iota
+	noiseFFTShaping
+)
+
 // config is a waveform's settings, built from Options.
 type config struct {
 	sweep          sweep
+	noise          noiseMethod
 	vertexAtT1     bool
 	phase          float64   // in degrees
 	duty           float64   // a fraction of the period, given only with duty

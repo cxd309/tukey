@@ -48,34 +48,77 @@ func TestColouredNoiseBrownViolet(t *testing.T) {
 	}
 }
 
-// The Welch spectrum follows the filter's density, 2·|2 sin(πf)|^-alpha one-sided, from 8 bins up to 0.45 of fs.
+// The Welch spectrum follows each method's one-sided density, from 8 bins up to 0.45 of fs:
+// 2·|2 sin(πf)|^-alpha for Kasdin, and 2·(2πf)^-alpha for FFTShaping.
 // The log of their ratio is fitted with a line, whose mean and slope should both be 0.
-// Measured: worst mean 0.0029 and slope 0.013 at seeds 1 to 4.
-// That's the white noise's own scatter, as the filter is exact and the ratio the same for every alpha.
+// Measured: worst mean 0.0029 and slope 0.013 at seeds 1 to 4, for both methods.
+// That's the white noise's own scatter, as each method is exact and the ratio the same for every alpha.
 func TestColouredNoiseSpectrum(t *testing.T) {
 	const n, segment = 1 << 16, 1024
 	hann, err := window.Hann(segment, window.Periodic())
 	require.NoError(t, err)
-	for _, alpha := range []float64{-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2} {
-		for seed := uint64(1); seed <= 4; seed++ {
-			x, err := ColouredNoise(n, alpha, Seed(seed))
-			require.NoError(t, err)
-			psd, err := dsp.Welch(x, 1, hann)
-			require.NoError(t, err)
-			var logF, logRatio []float64
-			for i, f := range psd.Frequencies {
-				if f < 8.0/segment || f > 0.45 {
-					continue
+	methods := []struct {
+		name    string
+		option  Option
+		density func(f, alpha float64) float64
+	}{
+		{"Kasdin", Kasdin(), func(f, alpha float64) float64 { return 2 * math.Pow(2*math.Sin(math.Pi*f), -alpha) }},
+		{"FFTShaping", FFTShaping(), func(f, alpha float64) float64 { return 2 * math.Pow(2*math.Pi*f, -alpha) }},
+	}
+	for _, method := range methods {
+		for _, alpha := range []float64{-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2} {
+			for seed := uint64(1); seed <= 4; seed++ {
+				x, err := ColouredNoise(n, alpha, Seed(seed), method.option)
+				require.NoError(t, err)
+				psd, err := dsp.Welch(x, 1, hann)
+				require.NoError(t, err)
+				var logF, logRatio []float64
+				for i, f := range psd.Frequencies {
+					if f < 8.0/segment || f > 0.45 {
+						continue
+					}
+					logF = append(logF, math.Log10(f))
+					logRatio = append(logRatio, math.Log10(psd.Power[i]/method.density(f, alpha)))
 				}
-				density := 2 * math.Pow(2*math.Sin(math.Pi*f), -alpha)
-				logF = append(logF, math.Log10(f))
-				logRatio = append(logRatio, math.Log10(psd.Power[i]/density))
+				mean, slope := lineFit(logF, logRatio)
+				assert.InDelta(t, 0, mean, 0.02, "%s, alpha %g, seed %d: level", method.name, alpha, seed)
+				assert.InDelta(t, 0, slope, 0.05, "%s, alpha %g, seed %d: slope", method.name, alpha, seed)
 			}
-			mean, slope := lineFit(logF, logRatio)
-			assert.InDelta(t, 0, mean, 0.02, "alpha %g, seed %d: level", alpha, seed)
-			assert.InDelta(t, 0, slope, 0.05, "alpha %g, seed %d: slope", alpha, seed)
 		}
 	}
+}
+
+// Kasdin starts from rest, so its first sample is quieter than later ones, while FFTShaping's noise is periodic and has no start.
+// Over 4000 seeds at alpha = 0.9, the variance of x[0] is compared with that of x[128], of 256 samples.
+// Measured: 0.48 for Kasdin and 0.97 for FFTShaping, whose estimate has a standard error of about 0.03.
+func TestColouredNoiseStartUp(t *testing.T) {
+	const runs, n = 4000, 256
+	ratio := func(method Option) float64 {
+		var first, middle float64
+		for seed := uint64(1); seed <= runs; seed++ {
+			x, err := ColouredNoise(n, 0.9, Seed(seed), method)
+			require.NoError(t, err)
+			first += x[0] * x[0]
+			middle += x[n/2] * x[n/2]
+		}
+		return first / middle
+	}
+	assert.Less(t, ratio(Kasdin()), 0.7, "Kasdin")
+	assert.InDelta(t, 1, ratio(FFTShaping()), 0.15, "FFTShaping")
+}
+
+// Kasdin is the default, and of several methods the last given wins.
+func TestColouredNoiseMethod(t *testing.T) {
+	colour := func(opts ...Option) []float64 {
+		x, err := ColouredNoise(1000, 1, append([]Option{Seed(9)}, opts...)...)
+		require.NoError(t, err)
+		return x
+	}
+	kasdin, fftShaped := colour(Kasdin()), colour(FFTShaping())
+	assert.NotEqual(t, kasdin, fftShaped)
+	assert.Equal(t, kasdin, colour())
+	assert.Equal(t, fftShaped, colour(Kasdin(), FFTShaping()))
+	assert.Equal(t, kasdin, colour(FFTShaping(), Kasdin()))
 }
 
 // The same seed repeats the same samples, and no seed gives different ones each call.
@@ -120,7 +163,7 @@ func TestColouredNoiseInvalidLength(t *testing.T) {
 	}
 }
 
-// ColouredNoise takes Seed only.
+// ColouredNoise takes Seed, Kasdin and FFTShaping only.
 func TestColouredNoiseInvalidOption(t *testing.T) {
 	for _, opt := range []Option{Phase(90), Duty(0.5), Width(1)} {
 		_, err := ColouredNoise(10, 1, opt)
@@ -144,4 +187,14 @@ func lineFit(x, y []float64) (mean, slope float64) {
 	}
 	slope = covariance / spread
 	return
+}
+
+// Kasdin and FFTShaping apply to coloured noise only.
+func TestNoiseMethodInvalidElsewhere(t *testing.T) {
+	for _, opt := range []Option{Kasdin(), FFTShaping()} {
+		_, err := Tone([]float64{0}, 440, opt)
+		assert.ErrorIs(t, err, ErrInvalidOption, "Tone")
+		_, err = Chirp([]float64{0}, 1, 1, 2, opt)
+		assert.ErrorIs(t, err, ErrInvalidOption, "Chirp")
+	}
 }
