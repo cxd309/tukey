@@ -168,6 +168,21 @@ func CutoffLevel(levelDB float64) (option Option) {
 	return
 }
 
+// Seed makes a noise signal repeatable: the same seed gives the same samples, this works across all Go versions.
+// If not provided, a noise is drawn from math/rand/v2's global generator, and differs on every call.
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise RandomStream "mt19937ar with seed" with Seed.
+//     This is an equivalent concept, there is no value equivalence,
+//     using the same seed in tukey and matlab will not produce the same signal.
+func Seed(seed uint64) (option Option) {
+	option = func(c *config) {
+		c.seed = seed
+		c.given[optionSeed] = true
+	}
+	return
+}
+
 // optionKind identifies an Option, for checking which apply to a waveform.
 type optionKind int
 
@@ -184,6 +199,7 @@ const (
 	optionCutoffLevel
 	optionWidth
 	optionSkew
+	optionSeed
 	optionCount // the number of options, keep last
 )
 
@@ -201,6 +217,7 @@ var optionNames = [optionCount]string{
 	optionCutoffLevel:    "CutoffLevel",
 	optionWidth:          "Width",
 	optionSkew:           "Skew",
+	optionSeed:           "Seed",
 }
 
 // optionSet is a set of options, where optionSet[o] is whether o is in it.
@@ -237,6 +254,7 @@ type config struct {
 	cutoffLevel    float64   // in dB, given only with CutoffLevel
 	width          float64   // in seconds, given only with Width
 	skew           float64   // a fraction of half the width, given only with Skew
+	seed           uint64    // given only with Seed
 	given          optionSet // which options were passed, so a waveform can reject the rest
 }
 
