@@ -9,10 +9,10 @@ import (
 //
 //	x, err := waveform.WhiteNoise(48000, waveform.Seed(1))
 //
-// Each sample is independant, so its power spectral density is flat.
+// Each sample is independent, so its power spectral density is flat.
 // With Seed it's repeatable, from a PCG generator, which Go keeps the same in all versions.
 // Without Seed it is drawn from math/rand/v2 global generator, so every instance will be different.
-// Safe to use concurrently
+// Safe to use concurrently.
 //
 // Units:
 //   - n is a count of samples
@@ -34,7 +34,13 @@ func WhiteNoise(n int, opts ...Option) (x []float64, err error) {
 	if n < 0 {
 		return nil, fmt.Errorf("%w: WhiteNoise's n is %d, must be at least 0", ErrInvalidLength, n)
 	}
-	normal := cfg.normal()
+	x = cfg.whiteNoise(n)
+	return
+}
+
+// whiteNoise is n samples of white Gaussian noise, from the generator the options choose.
+func (c config) whiteNoise(n int) (x []float64) {
+	normal := c.normal()
 	x = make([]float64, n)
 	for i := range x {
 		x[i] = normal()
