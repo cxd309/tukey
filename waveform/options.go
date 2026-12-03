@@ -168,6 +168,71 @@ func CutoffLevel(levelDB float64) (option Option) {
 	return
 }
 
+// Seed makes a noise signal repeatable: the same seed gives the same samples, consistent for all Go versions.
+// If not provided, a noise is drawn from math/rand/v2's global generator, and differs on every call.
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise RandomStream "mt19937ar with seed" with Seed.
+//     This is an equivalent concept, there is no value equivalence,
+//     using the same seed in tukey and matlab will not produce the same signal.
+func Seed(seed uint64) (option Option) {
+	option = func(c *config) {
+		c.seed = seed
+		c.given[optionSeed] = true
+	}
+	return
+}
+
+// Kasdin colours noise by passing white noise through Kasdin's filter, (1-z^-1)^(-alpha/2), at full length.
+// It's the default option.
+// The spectrum follows 1/f^alpha down to the lowest frequency, up to about fs/4.
+// The filter starts from rest, so for an alpha near 1 the first samples are quieter that the rest.
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise, which truncates the filter, so its low-frequency slope differs
+func Kasdin() (option Option) {
+	option = func(c *config) {
+		c.noise = noiseKasdin
+		c.given[optionKasdin] = true
+	}
+	return
+}
+
+// KasdinTaps colours noise by Kasdin's filter truncated to m coefficients in the same way as matlab.
+// For an alpha above 0 it truncates the filter's inverse, (1 - z^-1)^(alpha/2), and runs it as an all-pole filter.
+// For an alpha below 0 it truncates the filter itself and runs it as an FIR filter.
+// Below about fs/m the spectrum departs from 1/f^alpha.
+// m must be at least 1.
+//
+// Units: m is a count of coefficients
+//
+// Equivalent to:
+//   - MATLAB dsp.ColoredNoise with Color "custom", which is KasdinTaps(64) for an alpha above 0,
+//     and KasdinTaps(256) below, except at an alpha of 1 or 2, where it uses its own pink or brown filter
+func KasdinTaps(m int) (option Option) {
+	option = func(c *config) {
+		c.noise = noiseKasdinTaps
+		c.taps = m
+		c.given[optionKasdinTaps] = true
+	}
+	return
+}
+
+// FFTShaping colours noise by scaling a white noise spectrum by (2πf)^(-alpha/2), with f as a fraction of the sample rate.
+// The spectrum follows 1/f^alpha at every frequency up to fs/2, with nothing at 0Hz.
+// It matches Kasdin's level at low frequencies.
+// The noise is periodic so it has no start-up transient and loops without a jump.
+//
+// Equivalent to:
+//   - MATLAB and scipy have no equivalent
+func FFTShaping() (option Option) {
+	option = func(c *config) {
+		c.noise = noiseFFTShaping
+		c.given[optionFFTShaping] = true
+	}
+	return
+}
+
 // optionKind identifies an Option, for checking which apply to a waveform.
 type optionKind int
 
@@ -184,6 +249,10 @@ const (
 	optionCutoffLevel
 	optionWidth
 	optionSkew
+	optionSeed
+	optionKasdin
+	optionKasdinTaps
+	optionFFTShaping
 	optionCount // the number of options, keep last
 )
 
@@ -201,6 +270,10 @@ var optionNames = [optionCount]string{
 	optionCutoffLevel:    "CutoffLevel",
 	optionWidth:          "Width",
 	optionSkew:           "Skew",
+	optionSeed:           "Seed",
+	optionKasdin:         "Kasdin",
+	optionKasdinTaps:     "KasdinTaps",
+	optionFFTShaping:     "FFTShaping",
 }
 
 // optionSet is a set of options, where optionSet[o] is whether o is in it.
@@ -226,9 +299,19 @@ const (
 	sweepHyperbolic
 )
 
+// noiseMethod is how coloured noise is shaped from white noise
+type noiseMethod int
+
+const (
+	noiseKasdin noiseMethod = iota
+	noiseKasdinTaps
+	noiseFFTShaping
+)
+
 // config is a waveform's settings, built from Options.
 type config struct {
 	sweep          sweep
+	noise          noiseMethod
 	vertexAtT1     bool
 	phase          float64   // in degrees
 	duty           float64   // a fraction of the period, given only with duty
@@ -237,6 +320,8 @@ type config struct {
 	cutoffLevel    float64   // in dB, given only with CutoffLevel
 	width          float64   // in seconds, given only with Width
 	skew           float64   // a fraction of half the width, given only with Skew
+	seed           uint64    // given only with Seed
+	taps           int       // a count of coefficients, given only with KasdinTaps
 	given          optionSet // which options were passed, so a waveform can reject the rest
 }
 

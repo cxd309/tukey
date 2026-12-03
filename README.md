@@ -18,7 +18,7 @@ The library is four packages, mirroring SciPy, each usable on its own:
 | ---------------- | ------------------------ | ----------------------------------------------------------------- |
 | `tukey/fft`      | `scipy.fft`              | FFTs of any length                                                |
 | `tukey/window`   | `scipy.signal.windows`   | Window functions                                                  |
-| `tukey/waveform` | `scipy.signal` waveforms | Test signals: chirps, tones, square waves and pulses              |
+| `tukey/waveform` | `scipy.signal` waveforms | Test signals: chirps, tones, square waves, pulses and noise       |
 | `tukey/dsp`      | `scipy.signal`           | Filter design and filtering, spectral estimation, peaks, analysis |
 
 ## Usage
@@ -43,6 +43,7 @@ import "github.com/cxd309/tukey/waveform"
 t, err := waveform.Timebase(96000, 48000)                        // 2 seconds at 48 kHz
 x, err := waveform.Chirp(t, 20, 2, 20e3, waveform.Logarithmic()) // a 20 Hz to 20 kHz sweep
 s, err := waveform.Tone(t, 440, waveform.Phase(-90))             // a 440 Hz sine
+n, err := waveform.PinkNoise(48000, waveform.Seed(1))            // 1 second of repeatable pink noise at 48 kHz
 ```
 
 ```go
@@ -71,9 +72,9 @@ tf, err := dsp.Spectrogram(x, fs, w) // power over time: tf.Values[segment][freq
 
 ## Why
 
-In brief: I wanted to port an web application from matlab into my preferred language golang, but there were no existing DSP libraries that could support what I needed.
+In brief: I wanted to port an web application from matlab into my preferred language golang, but there were no existing DSP libraries that could support everything I needed.
 
-Therefore I decided to develop this package/set of tools and make it public source so that someone might not encounter the same challenge.
+Therefore I decided to develop this package/set of tools and make it public source so that others might not encounter the same challenge.
 
 I did consider _"just using scipy"_ but I prefer the tooling and package management that comes with go.
 

@@ -1,6 +1,10 @@
 {
   "editor.defaultFormatter": "dprint.dprint",
-  "editor.quickSuggestions": { "other": "on", "comments": "on", "strings": "on" },
+  "editor.quickSuggestions": {
+    "other": "on",
+    "comments": "on",
+    "strings": "on"
+  },
   "editor.formatOnSave": true,
   // specify per language
   "[go]": {
@@ -10,6 +14,13 @@
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true
+  },
+  "[markdown]": {
+    "editor.quickSuggestions": {
+      "other": "on",
+      "comments": "on",
+      "strings": "on"
+    }
   },
   // show each Go file's tests folded under it in the explorer
   "explorer.fileNesting.enabled": true,
