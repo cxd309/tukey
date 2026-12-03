@@ -100,6 +100,36 @@ SciPy has no `Tone`, `RectPuls`, `TriPuls` or `GMonoPuls`, so their SciPy side i
 `GMonoPuls` matches its exact vectors on every sample but a few in its tails that are already subnormal, 7.0e-321 off.
 `Timebase` is tested in Go against the exact quotient i/fs rounded once, and matches it on every sample.
 
+### Noise
+
+Random samples can't be compared with SciPy's or MATLAB's, as the generators differ.
+So the noise is checked in two ways in Go tests so there is no tolerances involvement.
+
+Against the exact answer: the same white noise through the exact filter, computed with `big.Float` at 256 bits.
+Figures are relative to the largest output.
+
+| Function                       | Against the exact answer                 |
+| ------------------------------ | ---------------------------------------- |
+| Kasdin's filter coefficients   | correctly rounded, all 2^20 checked      |
+| `ColouredNoise`, `Kasdin`      | 7.1e-16                                  |
+| `ColouredNoise`, `KasdinTaps`  | 8.1e-16                                  |
+| `ColouredNoise`, `FFTShaping`  | 5.7e-16, of the spectrum's largest bin   |
+| `BrownNoise`, against `CumSum` | 9.7e-16, as brown noise is a random walk |
+
+Against MATLAB R2025a's statistics: `KasdinTaps` against `dsp.ColoredNoise` with Color `'custom'`,
+each the mean of 20 seeds of 2^16 samples, from a Welch spectrum with a 4096-sample Hann window.
+The slopes are fitted on a log-log scale from 8 bins up, and the level is the density at fs/6 relative to white noise's.
+
+| alpha, taps | Slope to fs/4, tukey / MATLAB | Slope to fs/128, tukey / MATLAB | Level at fs/6, tukey / MATLAB |
+| ----------- | ----------------------------- | ------------------------------- | ----------------------------- |
+| 0.5, 64     | -0.498 / -0.496               | -0.646 / -0.620                 | 1.003 / 0.987                 |
+| 1.5, 64     | -1.470 / -1.466               | -1.759 / -1.760                 | 1.005 / 1.002                 |
+| -1, 256     | +0.970 / +0.973               | +0.963 / +0.986                 | 1.002 / 0.989                 |
+| -2, 256     | +1.944 / +1.947               | +1.995 / +2.044                 | 1.003 / 1.006                 |
+
+The differences are within about 3 standard errors of the two means.
+MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 1.207 at fs/6, so they aren't compared.
+
 ## dsp
 
 ### Filter design
@@ -264,6 +294,7 @@ These set the larger figures against MATLAB.
 - MATLAB's `grpdelay` on `butter(8, 0.01)`'s (b, a), which is 7.3% off.
 - MATLAB's `medfilt1` at a midpoint of two subnormals, and `sgolayfilt` at n = 101, degree 10, which are in a suite of their own.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
+- Noise sample by sample, as the random generators differ, and MATLAB's `'pink'` and `'brown'`, which use their own filters.
 - MATLAB's `square` and `sawtooth` at the samples one ULP beyond -4π and -2π, where its `mod` and `rem` put a time
   within round-off of 2π·k on the other side of an edge, and `rectpuls` at its edges' neighbours, which it puts an ULP to the left.
 

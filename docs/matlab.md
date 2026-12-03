@@ -12,7 +12,7 @@ tukey is four packages, each usable on its own:
 | ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
 | `tukey/fft`      | [Fourier transforms](#fft)                                                  | `fft`, `ifft` and their helpers                   |
 | `tukey/window`   | [window functions](#window)                                                 | `hann`, `kaiser` and the other windows            |
-| `tukey/waveform` | [test signals](#waveform)                                                   | `chirp`, `square`, `gauspuls`, `sinc`, etc.       |
+| `tukey/waveform` | [test signals](#waveform)                                                   | `chirp`, `square`, `gauspuls`, `sinc`, noise etc. |
 | `tukey/dsp`      | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `butter`, `filtfilt`, `findpeaks`, `pwelch`, etc. |
 
 ## The basics
@@ -108,6 +108,40 @@ Each waveform takes the sample times `t`, the same as MATLAB, and `waveform.Time
 - `gmonopuls('cutoff', fc)` isn't supported, as it's 1/(π·fc), the time between the pulse's two peaks.
 - `UnitImpulse(n, i)` has no MATLAB function, it's `[zeros(1, i), 1, zeros(1, n-i-1)]` with a 0-based `i`.
 - `Hyperbolic()`, `VertexAtT1()` and `SweepPoly` give sweeps that `chirp` doesn't have.
+
+### Noise
+
+The noise functions take a length `n` rather than sample times.
+`dsp.ColoredNoise` is a System object, so each row below is its constructor, then `x = cn()` for the samples.
+
+| MATLAB                                                                                | tukey                                                                  |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `x = randn(n, 1)`                                                                     | `x, err := waveform.WhiteNoise(n)`                                     |
+| `cn = dsp.ColoredNoise('Color', 'white', 'SamplesPerFrame', n)`                       | `x, err := waveform.WhiteNoise(n)`                                     |
+| `cn = dsp.ColoredNoise('Color', 'pink', 'SamplesPerFrame', n)`                        | `x, err := waveform.PinkNoise(n)`                                      |
+| `cn = dsp.ColoredNoise('Color', 'brown', 'SamplesPerFrame', n)`                       | `x, err := waveform.BrownNoise(n)`                                     |
+| `cn = dsp.ColoredNoise('Color', 'blue', 'SamplesPerFrame', n)`                        | `x, err := waveform.BlueNoise(n, waveform.KasdinTaps(256))`            |
+| `cn = dsp.ColoredNoise('Color', 'purple', 'SamplesPerFrame', n)`                      | `x, err := waveform.VioletNoise(n, waveform.KasdinTaps(256))`          |
+| `dsp.ColoredNoise('Color', 'custom', 'InverseFrequencyPower', alpha, ...)`, alpha > 0 | `x, err := waveform.ColouredNoise(n, alpha, waveform.KasdinTaps(64))`  |
+| `dsp.ColoredNoise('Color', 'custom', 'InverseFrequencyPower', alpha, ...)`, alpha < 0 | `x, err := waveform.ColouredNoise(n, alpha, waveform.KasdinTaps(256))` |
+| `..., 'RandomStream', 'mt19937ar with seed', 'Seed', s`                               | `waveform.Seed(s)`                                                     |
+
+#### Differences to note:
+
+- Each call returns the whole signal, where `dsp.ColoredNoise` returns a frame per call and carries its filter's state between frames.
+  Ask for the total length at once.
+- tukey's default is Kasdin's filter at full length, so the spectrum keeps its slope down to the lowest frequency.
+  `dsp.ColoredNoise` truncates the filter to 64 coefficients for an alpha above 0 and 256 below,
+  so its spectrum departs from 1/f^alpha below about fs/64 or fs/256.
+  `KasdinTaps(64)` and `KasdinTaps(256)` truncate it the same way.
+- `'pink'` and `'brown'` use MATLAB's own filters rather than Kasdin's,
+  which sit 11% and 21% above tukey's level at fs/6, so there's no option that matches them exactly.
+- Both scale the noise the same way, from white noise of variance 1, with no normalisation.
+- The same seed gives different samples to MATLAB's, as the generators differ.
+- `VioletNoise` is MATLAB's `'purple'`.
+- There's no default colour, where `dsp.ColoredNoise` defaults to pink.
+- `'NumChannels'` isn't supported, so call once per channel, with a different `Seed` for each.
+- `FFTShaping()` has no MATLAB equivalent.
 
 ## dsp
 

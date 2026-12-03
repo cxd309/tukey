@@ -107,6 +107,18 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 - `chirp`'s `complex=True` isn't supported.
 - `RectPuls`, `TriPuls` and `GMonoPuls` have no SciPy equivalent, see [Coming from MATLAB](matlab.md#waveform).
 
+### Noise
+
+| NumPy                                               | tukey                                                   |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| `numpy.random.default_rng(seed).standard_normal(n)` | `x, err := waveform.WhiteNoise(n, waveform.Seed(seed))` |
+
+#### Differences to note:
+
+- The same seed gives different samples to NumPy's, as the generators differ.
+- SciPy has no coloured noise, so `ColouredNoise`, `PinkNoise`, `BrownNoise`, `BlueNoise` and `VioletNoise` have no equivalent,
+  see [Coming from MATLAB](matlab.md#noise) for MATLAB's.
+
 ## dsp
 
 ### Filter design
