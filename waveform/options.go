@@ -168,7 +168,7 @@ func CutoffLevel(levelDB float64) (option Option) {
 	return
 }
 
-// Seed makes a noise signal repeatable: the same seed gives the same samples, this works across all Go versions.
+// Seed makes a noise signal repeatable: the same seed gives the same samples, consistent for all Go versions.
 // If not provided, a noise is drawn from math/rand/v2's global generator, and differs on every call.
 //
 // Equivalent to:
@@ -186,7 +186,7 @@ func Seed(seed uint64) (option Option) {
 // Kasdin colours noise by passing white noise through Kasdin's filter, (1-z^-1)^(-alpha/2), at full length.
 // It's the default option.
 // The spectrum follows 1/f^alpha down to the lowest frequency, up to about fs/4.
-// The filter starts from rest, so for an alpha near 1 the first samples are quiter that the rest.
+// The filter starts from rest, so for an alpha near 1 the first samples are quieter that the rest.
 //
 // Equivalent to:
 //   - MATLAB dsp.ColoredNoise, which truncates the filter, so its low-frequency slope differs

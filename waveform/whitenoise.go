@@ -11,7 +11,8 @@ import (
 //
 // Each sample is independent, so its power spectral density is flat.
 // With Seed it's repeatable, from a PCG generator, which Go keeps the same in all versions.
-// Without Seed it is drawn from math/rand/v2 global generator, so every instance will be different.
+// Without Seed it's drawn from math/rand/v2's global generator, so every call is different.
+//
 // Safe to use concurrently.
 //
 // Units:

@@ -257,6 +257,39 @@ func lineFit(x, y []float64) (mean, slope float64) {
 	return
 }
 
+// Each wrapper is ColouredNoise at its alpha exactly, with every method.
+func TestColouredNoiseWrappers(t *testing.T) {
+	wrappers := []struct {
+		name  string
+		alpha float64
+		noise func(n int, opts ...Option) ([]float64, error)
+	}{
+		{"PinkNoise", 1, PinkNoise},
+		{"BrownNoise", 2, BrownNoise},
+		{"BlueNoise", -1, BlueNoise},
+		{"VioletNoise", -2, VioletNoise},
+	}
+	for _, wrapper := range wrappers {
+		for _, method := range []Option{Kasdin(), KasdinTaps(64), FFTShaping()} {
+			x, err := wrapper.noise(1000, Seed(3), method)
+			require.NoError(t, err, wrapper.name)
+			want, err := ColouredNoise(1000, wrapper.alpha, Seed(3), method)
+			require.NoError(t, err, wrapper.name)
+			assert.Equal(t, want, x, wrapper.name)
+		}
+		x, err := wrapper.noise(0)
+		require.NoError(t, err, wrapper.name)
+		assert.NotNil(t, x, wrapper.name)
+		assert.Empty(t, x, wrapper.name)
+		_, err = wrapper.noise(-1)
+		assert.ErrorIs(t, err, ErrInvalidLength, wrapper.name)
+		_, err = wrapper.noise(10, KasdinTaps(0))
+		assert.ErrorIs(t, err, ErrInvalidLength, wrapper.name)
+		_, err = wrapper.noise(10, Phase(90))
+		assert.ErrorIs(t, err, ErrInvalidOption, wrapper.name)
+	}
+}
+
 // Kasdin, FFTShaping and KasdinTaps apply to coloured noise only.
 func TestNoiseMethodInvalidElsewhere(t *testing.T) {
 	for _, opt := range []Option{Kasdin(), FFTShaping(), KasdinTaps(64)} {
