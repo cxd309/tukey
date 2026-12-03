@@ -68,6 +68,8 @@ each-arch +command:
 
 test: (each-arch "go test ./...")
 
+check: lint test
+
 test-verbose: (each-arch "go test ./... -v")
 
 tolerances: (each-arch "go run ./cmd/tolerances")
