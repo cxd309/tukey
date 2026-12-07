@@ -2,6 +2,7 @@ package dsp
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/cxd309/tukey/internal/floats"
 )
@@ -38,14 +39,32 @@ func UpFirDn(h, x []float64, up, down int) (y []float64, err error) {
 	if len(x) == 0 {
 		return []float64{}, nil
 	}
+	phases := polyphase(h, up)
 	y = make([]float64, ((len(x)-1)*up+len(h)+down-1)/down)
 	for m := range y {
 		i, phase := m*down/up, m*down%up // the latest sample of x at or before this output, and how far past it
-		var sum floats.Sum
-		for t := max(0, i-len(x)+1); t <= i && phase+t*up < len(h); t++ {
-			sum.AddProduct(h[phase+t*up], x[i-t])
+		taps := phases[phase]
+		first, last := max(0, i-len(x)+1), min(i, len(taps)-1) // the taps that meet a sample of x, counted back from i
+		if first > last {
+			continue
 		}
-		y[m] = sum.Total()
+		y[m] = floats.Dot(taps[len(taps)-1-last:len(taps)-first], x[i-last:i-first+1])
+	}
+	return
+}
+
+// polyphase splits h into up phases, phase p holding every up-th tap from h[p],
+// reversed, so each of UpFirDn's outputs is a dot product of one phase with a contiguous run of x.
+func polyphase(h []float64, up int) (phases [][]float64) {
+	phases = make([][]float64, up)
+	taps := make([]float64, 0, len(h)) // one backing array for every phase
+	for p := range phases {
+		start := len(taps)
+		for k := p; k < len(h); k += up {
+			taps = append(taps, h[k])
+		}
+		phases[p] = taps[start:len(taps):len(taps)]
+		slices.Reverse(phases[p])
 	}
 	return
 }

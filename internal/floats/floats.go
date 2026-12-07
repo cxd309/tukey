@@ -23,13 +23,19 @@ type Sum struct {
 
 // Add adds v to the sum.
 func (s *Sum) Add(v float64) {
-	total := s.sum + v
-	if math.Abs(s.sum) >= math.Abs(v) {
-		s.lost += (s.sum - total) + v
+	s.sum, s.lost = compensatedAdd(s.sum, s.lost, v)
+}
+
+// compensatedAdd is one step of Neumaier's sum: sum + v, with the bits that addition rounds of added to lost.
+// It takes and returns plan values, so a loop can keep sum and lost in registers.
+func compensatedAdd(sum, lost, v float64) (newSum, newLost float64) {
+	newSum = sum + v
+	if math.Abs(sum) >= math.Abs(v) {
+		newLost = lost + ((sum - newSum) + v)
 	} else {
-		s.lost += (v - total) + s.sum
+		newLost = lost + ((v - newSum) + sum)
 	}
-	s.sum = total
+	return
 }
 
 // Total is the sum of everything added, with the lost bits restored.
@@ -65,15 +71,16 @@ func Reversed(v []float64) (r []float64) {
 // The one exception is terms that cancel to far below their own size.
 // An infinite product has no rounding error to recover, and is summed as it is.
 func Dot(w, x []float64) (dot float64) {
-	var sum Sum
+	// The sum is kept in locals rather than a Sum, whose fields would go to memory and back on every add.
+	var sum, lost float64
 	for k := range w {
 		product := float64(w[k] * x[k])
-		sum.Add(product)
+		sum, lost = compensatedAdd(sum, lost, product)
 		if !math.IsInf(product, 0) {
-			sum.Add(math.FMA(w[k], x[k], -product))
+			sum, lost = compensatedAdd(sum, lost, math.FMA(w[k], x[k], -product))
 		}
 	}
-	dot = sum.Total()
+	dot = Sum{sum: sum, lost: lost}.Total()
 	return
 }
 
