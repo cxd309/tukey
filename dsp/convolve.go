@@ -274,11 +274,7 @@ func convolveDirect(a, v []float64) (full []float64) {
 	for k := range full {
 		var sum floats.Sum
 		for i := max(0, k-len(v)+1); i <= min(k, len(a)-1); i++ {
-			p := float64(a[i] * v[k-i]) // the conversion rounds, so p can't be fused into the sum
-			sum.Add(p)
-			if !math.IsInf(p, 0) { // an infinite product has no finite rounding error
-				sum.Add(math.FMA(a[i], v[k-i], -p))
-			}
+			sum.AddProduct(a[i], v[k-i])
 		}
 		full[k] = sum.Total()
 	}

@@ -123,3 +123,13 @@ func InfiniteEnd(a, b, t float64) (v float64, ok bool) {
 	}
 	return -b, true
 }
+
+// AddProduct adds a·b exactly: its rounded product, then that product's rounding error.
+// An infinite product has no finite rounding error, so only the product is added.
+func (s *Sum) AddProduct(a, b float64) {
+	p := float64(a * b) // the conversion rounds, so p can't be fused into the sum
+	s.Add(p)
+	if !math.IsInf(p, 0) {
+		s.Add(math.FMA(a, b, -p))
+	}
+}

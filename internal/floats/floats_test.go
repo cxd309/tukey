@@ -129,3 +129,17 @@ func TestInfiniteEnd(t *testing.T) {
 	_, ok = InfiniteEnd(math.NaN(), 2, 0.5)
 	assert.False(t, ok, "NaN isn't infinite")
 }
+
+// AddProduct keeps a product's rounding error: (1 + 2^-30)·(1 - 2^-30) is 1 - 2^-60,
+// which rounds to 1, so only the error is left once 1 is taken away.
+// An infinite product adds no error term, so the sum stays infinite rather than NaN.
+func TestAddProduct(t *testing.T) {
+	var s Sum
+	s.AddProduct(1+0x1p-30, 1-0x1p-30)
+	s.Add(-1)
+	assert.Equal(t, -0x1p-60, s.Total())
+
+	var inf Sum
+	inf.AddProduct(1e300, 1e300)
+	assert.Equal(t, math.Inf(1), inf.Total())
+}
