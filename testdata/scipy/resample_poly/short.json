@@ -1,0 +1,33 @@
+{
+  "description": "scipy.signal.resample_poly(x, up, down), with the Kaiser design of half-length half\u00b7max(up, down) and beta, or the filter h, where given",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      1.9326217437516975,
+      -0.1882717757030708,
+      0.2715107027748479,
+      0.9059984918873251,
+      0.4475719802449841
+    ],
+    "up": 3,
+    "down": 2,
+    "half": null,
+    "beta": null,
+    "h": null
+  },
+  "output": {
+    "y": [
+      1.9337932479422146,
+      0.6483136607062768,
+      -0.529838654678125,
+      0.27167528538243746,
+      0.9694924091798424,
+      0.7335564855114485,
+      0.4478432865428203,
+      0.1452323678869423
+    ]
+  }
+}

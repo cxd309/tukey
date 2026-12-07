@@ -1,5 +1,5 @@
 """
-Resampling: upfirdn
+Resampling: upfirdn and resample_poly
 
 The upfirdn references are exact: x upsampled by inserting up - 1 zeros between
 samples, convolved exactly with h (each output an exact sum of exact products,
@@ -9,7 +9,17 @@ checks the definition and the output length.
 
 An empty x isn't written: SciPy gives ceil((len(h) - up) / down) zeros, MATLAB
 errors, and tukey returns an empty slice, which its own tests check.
+
+The resample_poly references are SciPy's own output, as its filter comes from
+firwin, whose rounding tukey's FIRWin needn't share. Each is checked against the
+definition: x upsampled and filtered exactly by up·h, then the output at each
+k·down + (len(h) - 1) // 2, so h's delay is removed. Params give the filter as
+SciPy's default (half and beta null), a Kaiser design of half-length
+half·max(up, down) and beta, which is MATLAB's resample(x, p, q, n, beta), or a
+filter h of its own.
 """
+
+import math
 
 import numpy as np
 import scipy as sc
@@ -69,4 +79,104 @@ def generate_upfirdn() -> None:
             "convolved with h, then every down-th output from the first",
             {"h": h.tolist(), "x": x.tolist(), "up": up, "down": down},
             {"y": exact},
+        )
+
+
+def kaiser_filter(up: int, down: int, half: int, beta: float) -> np.ndarray:
+    """resample_poly's design, after up and down are reduced by their gcd"""
+    rate = max(up, down)
+    return sc.signal.firwin(2 * half * rate + 1, 1 / rate, window=("kaiser", beta))
+
+
+def resample_poly_definition(
+    x: np.ndarray, up: int, down: int, h: np.ndarray
+) -> list[float]:
+    """x upsampled and filtered exactly by up·h, then sampled every down from h's delay"""
+    filtered = exact_upfirdn(up * h, x, up, 1)
+    delay = (len(h) - 1) // 2
+    n_out = -(-len(x) * up // down)
+    return [filtered[k * down + delay] for k in range(n_out)]
+
+
+def resample_poly_cases() -> list[tuple[str, np.ndarray, int, int, dict]]:
+    """(name, x, up, down, filter) for each vector, filter as written to params"""
+    rng = np.random.default_rng(seed=43)
+    n = np.arange(300)
+    default = {"half": None, "beta": None, "h": None}
+    return [
+        ("up3_down2", rng.standard_normal(200), 3, 2, default),
+        ("up2_down3", rng.standard_normal(200), 2, 3, default),
+        ("down_only", rng.standard_normal(200), 1, 4, default),
+        ("up_only", rng.standard_normal(60), 5, 1, default),
+        # 44.1 kHz to 48 kHz, a 3201-tap filter
+        ("cd_to_dat", rng.standard_normal(1000), 160, 147, default),
+        # reduced by their gcd to 3/2, so the same filter as up3_down2's
+        ("reduced_ratio", rng.standard_normal(200), 6, 4, default),
+        ("unity", rng.standard_normal(50), 1, 1, default),
+        ("equal_ratio", rng.standard_normal(50), 3, 3, default),
+        # shorter than the filter, so every output feels the zero padding
+        ("short", rng.standard_normal(5), 3, 2, default),
+        ("one_sample", np.array([1.5]), 3, 2, default),
+        ("tone", np.cos(2 * np.pi * 0.05 * n), 3, 2, default),
+        # a ramp shows the zero padding at both ends
+        ("ramp", 1 + 0.01 * n, 2, 3, default),
+        (
+            "kaiser_half5_beta8",
+            rng.standard_normal(200),
+            3,
+            2,
+            {"half": 5, "beta": 8.0, "h": None},
+        ),
+        (
+            "kaiser_half20_beta2",
+            rng.standard_normal(200),
+            2,
+            3,
+            {"half": 20, "beta": 2.0, "h": None},
+        ),
+        (
+            "filter_odd",
+            rng.standard_normal(100),
+            2,
+            1,
+            {"half": None, "beta": None, "h": sc.signal.firwin(31, 0.4).tolist()},
+        ),
+        # an even length's delay rounds down, (len(h) - 1) // 2
+        (
+            "filter_even",
+            rng.standard_normal(100),
+            3,
+            2,
+            {"half": None, "beta": None, "h": sc.signal.firwin(8, 0.3).tolist()},
+        ),
+    ]
+
+
+def generate_resample_poly() -> None:
+    """scipy.signal.resample_poly, checked against its definition"""
+    for name, x, up, down, spec in resample_poly_cases():
+        g = math.gcd(up, down)
+        u, d = up // g, down // g
+        if spec["h"] is not None:
+            h = np.array(spec["h"])
+            got = sc.signal.resample_poly(x, up, down, window=h)
+        elif spec["half"] is not None:
+            h = kaiser_filter(u, d, spec["half"], spec["beta"])
+            got = sc.signal.resample_poly(x, up, down, window=h)
+        else:
+            got = sc.signal.resample_poly(x, up, down)
+        if u == d == 1:
+            exact = x.tolist()  # SciPy returns a copy, unfiltered
+        else:
+            if spec["h"] is None and spec["half"] is None:
+                h = kaiser_filter(u, d, 10, 5.0)
+            exact = resample_poly_definition(x, u, d, h)
+        assert_close(name, "resample_poly", got, exact)
+        write_vector(
+            "resample_poly",
+            name,
+            "scipy.signal.resample_poly(x, up, down), with the Kaiser design of "
+            "half-length half·max(up, down) and beta, or the filter h, where given",
+            {"x": x.tolist(), "up": up, "down": down, **spec},
+            {"y": got.tolist()},
         )

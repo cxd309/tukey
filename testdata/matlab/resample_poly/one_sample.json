@@ -1,0 +1,10 @@
+{"description": "resample(x, 3, 2)", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "x": [
+      1.5
+    ],
+    "up": 3,
+    "down": 2,
+    "half": null,
+    "beta": null,
+    "h": null
+  }, "output": {"y": [1.5009092603306669, 0.61448496814078946]}}
