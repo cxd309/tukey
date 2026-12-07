@@ -1,7 +1,7 @@
 function g = resampling()
-    % RESAMPLING Resampling: upfirdn and resample.
-    categories = {"upfirdn", "resample_poly"};
-    runs = {@upfirdnVector, @resampleVector};
+    % RESAMPLING Resampling: upfirdn, resample and decimate.
+    categories = {"upfirdn", "resample_poly", "decimate"};
+    runs = {@upfirdnVector, @resampleVector, @decimateVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -36,4 +36,33 @@ function [output, description] = resampleVector(params)
         description = sprintf("resample(x, %d, %d)", p, q);
     end
     output = struct("y", encode.vec(y));
+end
+
+function [output, description] = decimateVector(params)
+    % decimate's IIR mode is cheby1(n, 0.05, 0.8/r) through filtfilt on
+    % (b, a), keeping every r-th sample ending at the last one. Its FIR mode
+    % is fir1(n, 1/r), 30 by default where SciPy's is 20*q, with x extended
+    % by odd reflection, keeping every r-th sample from the first. A null n
+    % decodes as [], for the default order.
+    x = params.x(:);
+    r = params.q;
+    args = {};
+    if ~isempty(params.n)
+        args{end + 1} = params.n;
+    end
+    if params.ftype == "fir"
+        args{end + 1} = "fir";
+    end
+    y = decimate(x, r, args{:});
+    output = struct("y", encode.vec(y));
+    if isempty(params.n)
+        description = sprintf("decimate(x, %d", r);
+    else
+        description = sprintf("decimate(x, %d, %d", r, params.n);
+    end
+    if params.ftype == "fir"
+        description = description + ", ""fir"")";
+    else
+        description = description + ")";
+    end
 end

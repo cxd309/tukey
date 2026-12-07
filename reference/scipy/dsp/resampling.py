@@ -1,5 +1,5 @@
 """
-Resampling: upfirdn and resample_poly
+Resampling: upfirdn, resample_poly and decimate
 
 The upfirdn references are exact: x upsampled by inserting up - 1 zeros between
 samples, convolved exactly with h (each output an exact sum of exact products,
@@ -17,6 +17,10 @@ k·down + (len(h) - 1) // 2, so h's delay is removed. Params give the filter as
 SciPy's default (half and beta null), a Kaiser design of half-length
 half·max(up, down) and beta, which is MATLAB's resample(x, p, q, n, beta), or a
 filter h of its own.
+
+The decimate references are SciPy's own output. n is null for the default order,
+8 for iir and 20·q for fir, where MATLAB's fir default is 30, so the fir cases
+with an n of 30 are the ones whose filter both share.
 """
 
 import math
@@ -179,4 +183,48 @@ def generate_resample_poly() -> None:
             "half-length half·max(up, down) and beta, or the filter h, where given",
             {"x": x.tolist(), "up": up, "down": down, **spec},
             {"y": got.tolist()},
+        )
+
+
+def decimate_cases() -> list[tuple[str, np.ndarray, int, int | None, str]]:
+    """(name, x, q, n, ftype) for each vector, n None for the default order"""
+    rng = np.random.default_rng(seed=47)
+    tone = np.cos(2 * np.pi * 0.02 * np.arange(500))
+    return [
+        ("iir_q2", rng.standard_normal(100), 2, None, "iir"),
+        # 100 isn't a multiple of 3, so MATLAB keeps different samples to SciPy
+        ("iir_q3", rng.standard_normal(100), 3, None, "iir"),
+        ("iir_q3_multiple", rng.standard_normal(102), 3, None, "iir"),
+        ("iir_q4", rng.standard_normal(257), 4, None, "iir"),
+        ("iir_q5_tone", tone, 5, None, "iir"),
+        ("iir_q8", rng.standard_normal(400), 8, None, "iir"),
+        # the largest factor MATLAB decimates without a warning
+        ("iir_q13", rng.standard_normal(1000), 13, None, "iir"),
+        ("iir_order4", rng.standard_normal(100), 3, 4, "iir"),
+        ("iir_order12", rng.standard_normal(200), 2, 12, "iir"),
+        # a ramp shows each end's padding
+        ("iir_ramp", 1 + 0.01 * np.arange(120), 3, None, "iir"),
+        # one sample more than sosfiltfilt's padding of 27 needs
+        ("iir_shortest", rng.standard_normal(28), 3, None, "iir"),
+        ("fir_q2", rng.standard_normal(200), 2, None, "fir"),
+        ("fir_q3", rng.standard_normal(301), 3, None, "fir"),
+        ("fir_q5_tone", tone, 5, None, "fir"),
+        # order 30 is MATLAB's default, fir1(30, 1/q), the same filter as firwin(31, 1/q)
+        ("fir_order30", rng.standard_normal(100), 3, 30, "fir"),
+        ("fir_order20", rng.standard_normal(150), 4, 20, "fir"),
+    ]
+
+
+def generate_decimate() -> None:
+    """scipy.signal.decimate, zero phase"""
+    for name, x, q, n, ftype in decimate_cases():
+        y = sc.signal.decimate(x, q, n=n, ftype=ftype)
+        assert len(y) == -(-len(x) // q), name
+        write_vector(
+            "decimate",
+            name,
+            "scipy.signal.decimate(x, q, n, ftype), zero phase: by default cheby1(8, 0.05, 0.8/q) "
+            "through sosfiltfilt for iir, and firwin(20·q + 1, 1/q) through resample_poly for fir",
+            {"x": x.tolist(), "q": q, "n": n, "ftype": ftype},
+            {"y": y.tolist()},
         )
