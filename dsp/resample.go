@@ -2,9 +2,11 @@ package dsp
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/cxd309/tukey/internal/floats"
+	"github.com/cxd309/tukey/window"
 )
 
 // UpFirDn upsamples x by up, filters it with the FIR filter h, then downsamples it by down, in a single pass:
@@ -39,10 +41,148 @@ func UpFirDn(h, x []float64, up, down int) (y []float64, err error) {
 	if len(x) == 0 {
 		return []float64{}, nil
 	}
+	y = polyphaseFilter(h, x, up, down, 0, ((len(x)-1)*up+len(h)+down-1)/down)
+	return
+}
+
+// ResamplePoly resamples x by up/down with a polyphase FIR filter, giving ceil(len(x)·up/down) samples.
+// x is upsampled by up, low-pass filtered, then downsampled by down, computing only the outputs kept,
+// and the filter's delay is removed, so y[k] lines up with x at k·down/up samples.
+// up and down are first divided by their greatest common divisor, and a ratio of 1 returns a copy of x.
+//
+//	y, err := dsp.ResamplePoly(x, 160, 147) // 44.1kHz to 48kHz
+//
+// The filter is a Kaiser-window design of 2·10·max(up, down) + 1 taps with beta 5,
+// cutting off at the lower of the two Nyquest frequencies.
+// ResampleKaiser changes its length and beta, and ResampleFilter replaces it.
+// It's scaled by up, to make up for the zeros that upsampling inserts.
+// x is taken as 0 beyond its ends.
+// So if x isn't near 0 at its ends, the first and last few outputs droop towards 0.
+// An empty x gives an empty slice
+//
+// Unites:
+//   - y same unit as x
+//   - up and down are counts of samples
+//
+// Returns:
+//   - ErrInvalidParameter for an up or down below 1, or a ResampleKaiser half below 1 or beta that isn't finite
+//   - ErrSignalTooShort for an empty ResampleFilter
+//
+// Equivalent to:
+//   - scipy.signal.resample_poly(x, up, down)
+//   - matlab resample(x, up, down)
+func ResamplePoly(x []float64, up, down int, opts ...ResampleOption) (y []float64, err error) {
+	cfg := resampleConfig{half: 10, beta: 5}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	if up < 1 || down < 1 {
+		return nil, fmt.Errorf("%w: ResamplePoly's up and down are %d and %d, must be at least 1", ErrInvalidParameter, up, down)
+	}
+	if err = cfg.validate(); err != nil {
+		return nil, err
+	}
+	if len(x) == 0 {
+		return []float64{}, nil
+	}
+	g := gcd(up, down)
+	up, down = up/g, down/g
+	if up == 1 && down == 1 {
+		return slices.Clone(x), nil
+	}
+	h, err := cfg.filter(up, down)
+	if err != nil {
+		return nil, err
+	}
+	h = floats.Scaled(h, float64(up))
+	y = polyphaseFilter(h, x, up, down, (len(h)-1)/2, (len(x)*up+down-1)/down)
+	return
+}
+
+// ResampleOption configures ResamplePoly: ResampleKaiser or ResampleFilter
+// If both are given, the last is used
+type ResampleOption func(*resampleConfig)
+
+// ResampleKaiser sets ResamplePoly's Kaiser-window design to 2·half·max(up, down) + 1 taps with shape beta.
+// The default is a half of 10 and a beta of 5.
+// A larger half gives a sharper cutoff, and a largers beta lower sidelobes, as window.Kaiser describes.
+//
+// Units: half and beta are dimensionless
+//
+// Equivalent to:
+//   - scipy.signal.resample_poly's window=("kaiser", beta), whose half is always 10
+//   - matlab resample(x, p, q, n, beta), with n as half
+func ResampleKaiser(half int, beta float64) (option ResampleOption) {
+	option = func(c *resampleConfig) {
+		c.half, c.beta, c.custom = half, beta, nil
+	}
+	return
+}
+
+// ResampleFilter replaces ResamplePoly's filter with h,
+// a low-pass FIR filter at the upsampled rate with a gain of 1 at DC, such as FIRWin designs.
+// ResamplePoly scales it by up, and takes its delay as (len(h)-1)/2 rounded down, so h should be symmetric.
+//
+// Units: h is dimensionless
+//
+// Equivalent to:
+//   - scipy.signal.resample_poly's window=h
+//   - matlab resample(x, p, q, b) with b as up·h,
+//     except that for an even len(h) matlab's delay is one upsampled sample longer
+func ResampleFilter(h []float64) (option ResampleOption) {
+	h = slices.Clone(h)
+	option = func(c *resampleConfig) {
+		c.custom = h
+		if c.custom == nil {
+			c.custom = []float64{} // given, but empty
+		}
+	}
+	return
+}
+
+// resampleConfig is ResamplePoly's settings, built from ResampleOptions.
+type resampleConfig struct {
+	half   int
+	beta   float64
+	custom []float64 // ResampleFilter's h, or nil for the Kaiser design
+}
+
+// validate checks the Kaiser design's settings, and that a custom filter isn't empty
+func (c resampleConfig) validate() (err error) {
+	switch {
+	case c.custom != nil && len(c.custom) == 0:
+		err = fmt.Errorf("%w: ResampleFilter's h is empty", ErrSignalTooShort)
+	case c.custom == nil && c.half < 1:
+		err = fmt.Errorf("%w: ResampleKasier's half is %d, must be at least 1", ErrInvalidParameter, c.half)
+	case c.custom == nil && (math.IsNaN(c.beta) || math.IsInf(c.beta, 0)):
+		err = fmt.Errorf("%w: ResampleKasier's beta is %g, must be finite", ErrInvalidParameter, c.beta)
+	}
+	return
+}
+
+// filter is the anti-aliasing filter for up and down, already reduced: ResampleFilter's h, or the Kasier design
+func (c resampleConfig) filter(up, down int) (h []float64, err error) {
+	if c.custom != nil {
+		return c.custom, nil
+	}
+	rate := max(up, down)
+	w, err := window.Kaiser(2*c.half*rate+1, c.beta)
+	if err != nil {
+		return nil, err
+	}
+	h, err = FIRWin(w, Lowpass(1/float64(rate)))
+	return
+}
+
+// polyphaseFilter is n outputs of x upsampled by up and filtered by h,
+// at offset, offset + down, offset + 2·down, and so on, in the upsampled signal.
+// An output past the end of the full convolution is 0.
+func polyphaseFilter(h, x []float64, up, down, offset, n int) (y []float64) {
 	phases := polyphase(h, up)
-	y = make([]float64, ((len(x)-1)*up+len(h)+down-1)/down)
+	y = make([]float64, n)
 	for m := range y {
-		i, phase := m*down/up, m*down%up // the latest sample of x at or before this output, and how far past it
+		j := offset + m*down
+		i, phase := j/up, j%up // the latest sample of x at or before this output, and how far past it
 		taps := phases[phase]
 		first, last := max(0, i-len(x)+1), min(i, len(taps)-1) // the taps that meet a sample of x, counted back from i
 		if first > last {
@@ -66,5 +206,14 @@ func polyphase(h []float64, up int) (phases [][]float64) {
 		phases[p] = taps[start:len(taps):len(taps)]
 		slices.Reverse(phases[p])
 	}
+	return
+}
+
+// gcd is the greatest common divisor of a and b, both positive
+func gcd(a, b int) (d int) {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	d = a
 	return
 }

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/cxd309/tukey/window"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -118,5 +119,133 @@ func BenchmarkUpFirDn(b *testing.B) {
 				upFirDnDirect(b, h, x, up, down, ConvolveAuto())
 			}
 		})
+	}
+}
+
+// defaultResampleFilter is ResamplePoly's default design for up and down, already reduced.
+func defaultResampleFilter(t *testing.T, up, down int) (h []float64) {
+	rate := max(up, down)
+	w, err := window.Kaiser(2*10*rate+1, 5)
+	require.NoError(t, err)
+	h, err = FIRWin(w, Lowpass(1/float64(rate)))
+	require.NoError(t, err)
+	return
+}
+
+// A tone well inside both Nyquists keeps its shape, sampled at the new rate, away from the zero-padded ends.
+// The bound is the Kaiser design's passband ripple at beta 5, about 0.3%, not rounding.
+// Measured: worst 1.5e-3 at 3/2, 5.2e-4 at 2/3 and 1.7e-3 at 160/147.
+func TestResamplePolyTone(t *testing.T) {
+	const n, f = 600, 0.05 // f in cycles per input sample
+	x := make([]float64, n)
+	for k := range x {
+		x[k] = math.Cos(2 * math.Pi * f * float64(k))
+	}
+	for _, ratio := range [][2]int{{3, 2}, {2, 3}, {160, 147}} {
+		up, down := ratio[0], ratio[1]
+		y, err := ResamplePoly(x, up, down)
+		require.NoError(t, err)
+		require.Len(t, y, (n*up+down-1)/down)
+		edge := len(y) / 6
+		for k := edge; k < len(y)-edge; k++ {
+			want := math.Cos(2 * math.Pi * f * float64(k) * float64(down) / float64(up))
+			assert.InDelta(t, want, y[k], 5e-3, "up %d, down %d, sample %d", up, down, k)
+		}
+	}
+}
+
+// The output has ceil(len(x)·up/down) samples, at every small ratio and length.
+func TestResamplePolyLength(t *testing.T) {
+	for up := 1; up <= 6; up++ {
+		for down := 1; down <= 6; down++ {
+			for n := 1; n <= 9; n++ {
+				y, err := ResamplePoly(noise(n, uint64(n)), up, down)
+				require.NoError(t, err)
+				assert.Len(t, y, (n*up+down-1)/down, "up %d, down %d, n %d", up, down, n)
+			}
+		}
+	}
+}
+
+// up and down are reduced by their gcd first, so 6/4 is 3/2 exactly, and 3/3 is a copy of x.
+func TestResamplePolyReduces(t *testing.T) {
+	x := noise(100, 1)
+	want, err := ResamplePoly(x, 3, 2)
+	require.NoError(t, err)
+	got, err := ResamplePoly(x, 6, 4)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	same, err := ResamplePoly(x, 3, 3)
+	require.NoError(t, err)
+	assert.Equal(t, x, same)
+	same[0]++
+	assert.NotEqual(t, x[0], same[0], "a ratio of 1 returns a copy, not x itself")
+}
+
+// The default design is window.Kaiser with FIRWin, and ResampleKaiser(10, 5) is the default.
+func TestResamplePolyDefaultFilter(t *testing.T) {
+	x := noise(100, 2)
+	want, err := ResamplePoly(x, 3, 2)
+	require.NoError(t, err)
+	got, err := ResamplePoly(x, 3, 2, ResampleFilter(defaultResampleFilter(t, 3, 2)))
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+	got, err = ResamplePoly(x, 3, 2, ResampleKaiser(10, 5))
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
+// Of ResampleKaiser and ResampleFilter, the last given is used.
+func TestResamplePolyLastOptionWins(t *testing.T) {
+	x := noise(100, 3)
+	h := []float64{0.25, 0.5, 0.25}
+	kaiser, err := ResamplePoly(x, 2, 1, ResampleKaiser(4, 8))
+	require.NoError(t, err)
+	filter, err := ResamplePoly(x, 2, 1, ResampleFilter(h))
+	require.NoError(t, err)
+	got, err := ResamplePoly(x, 2, 1, ResampleKaiser(4, 8), ResampleFilter(h))
+	require.NoError(t, err)
+	assert.Equal(t, filter, got)
+	got, err = ResamplePoly(x, 2, 1, ResampleFilter(h), ResampleKaiser(4, 8))
+	require.NoError(t, err)
+	assert.Equal(t, kaiser, got)
+}
+
+// ResampleFilter keeps its own copy of h, and ResamplePoly leaves x unchanged.
+func TestResamplePolyLeavesInputsUnchanged(t *testing.T) {
+	x, h := noise(50, 4), []float64{0.25, 0.5, 0.25}
+	xCopy := slices.Clone(x)
+	option := ResampleFilter(h)
+	want, err := ResamplePoly(x, 2, 1, option)
+	require.NoError(t, err)
+	h[1] = 100
+	got, err := ResamplePoly(x, 2, 1, option)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+	assert.Equal(t, xCopy, x)
+}
+
+func TestResamplePolyEmpty(t *testing.T) {
+	y, err := ResamplePoly([]float64{}, 3, 2)
+	require.NoError(t, err)
+	assert.NotNil(t, y)
+	assert.Empty(t, y)
+}
+
+func TestResamplePolyErrors(t *testing.T) {
+	x := noise(20, 5)
+	for _, ratio := range [][2]int{{0, 1}, {1, 0}, {-1, 1}, {1, math.MinInt}} {
+		_, err := ResamplePoly(x, ratio[0], ratio[1])
+		assert.ErrorIs(t, err, ErrInvalidParameter, "up %d, down %d", ratio[0], ratio[1])
+	}
+	for _, opt := range []ResampleOption{ResampleKaiser(0, 5), ResampleKaiser(-1, 5),
+		ResampleKaiser(10, math.NaN()), ResampleKaiser(10, math.Inf(1))} {
+		_, err := ResamplePoly(x, 3, 2, opt)
+		assert.ErrorIs(t, err, ErrInvalidParameter)
+	}
+	for _, h := range [][]float64{nil, {}} {
+		_, err := ResamplePoly(x, 3, 2, ResampleFilter(h))
+		assert.ErrorIs(t, err, ErrSignalTooShort)
 	}
 }
