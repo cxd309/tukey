@@ -249,3 +249,84 @@ func TestResamplePolyErrors(t *testing.T) {
 		assert.ErrorIs(t, err, ErrSignalTooShort)
 	}
 }
+
+// oddExtended is x with e samples of odd reflection about each end, written out directly.
+func oddExtended(x []float64, e int) (extended []float64) {
+	for k := e; k >= 1; k-- {
+		extended = append(extended, 2*x[0]-x[k])
+	}
+	extended = append(extended, x...)
+	for k := 1; k <= e; k++ {
+		extended = append(extended, 2*x[len(x)-1]-x[len(x)-1-k])
+	}
+	return
+}
+
+// ResamplePaddingOdd is ResamplePoly of x extended further than the filter reaches, then trimmed,
+// exactly, so its own extension is long enough at every ratio and filter length.
+func TestResamplePaddingOddDefinition(t *testing.T) {
+	x := noise(120, 6)
+	filters := map[string][]ResampleOption{
+		"default":   nil,
+		"odd taps":  {ResampleFilter([]float64{0.1, 0.2, 0.4, 0.2, 0.1})},
+		"even taps": {ResampleFilter([]float64{0.1, 0.4, 0.4, 0.1})},
+	}
+	for _, ratio := range [][2]int{{3, 2}, {2, 3}, {1, 4}, {5, 1}, {7, 5}} {
+		up, down := ratio[0], ratio[1]
+		e := 10 * down // a multiple of down, so the trimmed outputs fall on the same samples
+		for name, opts := range filters {
+			got, err := ResamplePoly(x, up, down, append(slices.Clone(opts), ResamplePaddingOdd())...)
+			require.NoError(t, err)
+			full, err := ResamplePoly(oddExtended(x, e), up, down, opts...)
+			require.NoError(t, err)
+			skip := e * up / down
+			assert.Equal(t, full[skip:skip+len(got)], got, "up %d, down %d, %s", up, down, name)
+		}
+	}
+}
+
+// A ramp continues across each end under odd reflection, so the first and last outputs stay on it,
+// where zeros pull them towards 0.
+// The bound is the Kaiser design's ripple, as in TestResamplePolyTone.
+// Measured: worst 1.8e-3.
+func TestResamplePaddingOddRamp(t *testing.T) {
+	x := make([]float64, 200)
+	for k := range x {
+		x[k] = 1 + 0.01*float64(k)
+	}
+	for _, ratio := range [][2]int{{3, 2}, {2, 3}, {1, 4}} {
+		up, down := ratio[0], ratio[1]
+		zeros, err := ResamplePoly(x, up, down)
+		require.NoError(t, err)
+		odd, err := ResamplePoly(x, up, down, ResamplePaddingOdd())
+		require.NoError(t, err)
+		droop := 0.0
+		for k := range odd {
+			want := 1 + 0.01*float64(k)*float64(down)/float64(up)
+			assert.InDelta(t, want, odd[k], 5e-3, "up %d, down %d, sample %d", up, down, k)
+			droop = max(droop, math.Abs(zeros[k]-want))
+		}
+		assert.Greater(t, droop, 0.1, "up %d, down %d: zero padding droops at the ends", up, down)
+	}
+}
+
+// The extension is ceil((len(h) - 1)/(2·up)) samples, so x must be longer than that:
+// 40 for the default filter at 1/4, after 2/8 is reduced.
+func TestResamplePaddingOddShortest(t *testing.T) {
+	_, err := ResamplePoly(noise(40, 7), 2, 8, ResamplePaddingOdd())
+	assert.ErrorIs(t, err, ErrSignalTooShort)
+	y, err := ResamplePoly(noise(41, 7), 2, 8, ResamplePaddingOdd())
+	require.NoError(t, err)
+	assert.Len(t, y, 11)
+}
+
+// A ratio of 1 and an empty x need no filter, so no padding either.
+func TestResamplePaddingOddTrivial(t *testing.T) {
+	x := noise(3, 8)
+	y, err := ResamplePoly(x, 2, 2, ResamplePaddingOdd())
+	require.NoError(t, err)
+	assert.Equal(t, x, y)
+	y, err = ResamplePoly([]float64{}, 3, 2, ResamplePaddingOdd())
+	require.NoError(t, err)
+	assert.Empty(t, y)
+}

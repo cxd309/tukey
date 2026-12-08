@@ -20,7 +20,13 @@ function [output, description] = resampleVector(params)
     % resample_poly by default, half-length 10*max(p, q) and beta 5.
     % resample(x, p, q, n, beta) sets the half-length factor and beta, and
     % resample(x, p, q, b) takes the filter itself. A null in the SciPy
-    % params decodes as [].
+    % params decodes as []. resample pads with zeros only, so SciPy's
+    % antireflect cases have no equivalent.
+    output = [];
+    description = "";
+    if params.padtype ~= "constant"
+        return
+    end
     x = params.x(:);
     p = params.up;
     q = params.down;

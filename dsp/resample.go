@@ -53,20 +53,21 @@ func UpFirDn(h, x []float64, up, down int) (y []float64, err error) {
 //	y, err := dsp.ResamplePoly(x, 160, 147) // 44.1kHz to 48kHz
 //
 // The filter is a Kaiser-window design of 2·10·max(up, down) + 1 taps with beta 5,
-// cutting off at the lower of the two Nyquest frequencies.
+// cutting off at the lower of the two Nyquist frequencies.
 // ResampleKaiser changes its length and beta, and ResampleFilter replaces it.
 // It's scaled by up, to make up for the zeros that upsampling inserts.
 // x is taken as 0 beyond its ends.
 // So if x isn't near 0 at its ends, the first and last few outputs droop towards 0.
-// An empty x gives an empty slice
+// ResamplePaddingOdd extends x by odd reflection instead, which keeps them.
+// An empty x gives an empty slice.
 //
-// Unites:
+// Units:
 //   - y same unit as x
 //   - up and down are counts of samples
 //
 // Returns:
 //   - ErrInvalidParameter for an up or down below 1, or a ResampleKaiser half below 1 or beta that isn't finite
-//   - ErrSignalTooShort for an empty ResampleFilter
+//   - ErrSignalTooShort for an empty ResampleFilter, or with ResamplePaddingOdd an x no longer than the padding
 //
 // Equivalent to:
 //   - scipy.signal.resample_poly(x, up, down)
@@ -95,17 +96,17 @@ func ResamplePoly(x []float64, up, down int, opts ...ResampleOption) (y []float6
 		return nil, err
 	}
 	h = floats.Scaled(h, float64(up))
-	y = polyphaseFilter(h, x, up, down, (len(h)-1)/2, (len(x)*up+down-1)/down)
+	y, err = polyphaseResample(h, x, up, down, cfg.odd)
 	return
 }
 
-// ResampleOption configures ResamplePoly: ResampleKaiser or ResampleFilter
-// If both are given, the last is used
+// ResampleOption configures ResamplePoly: ResampleKaiser or ResampleFilter, and ResamplePaddingOdd.
+// If both ResampleKaiser and ResampleFilter are given, the last is used.
 type ResampleOption func(*resampleConfig)
 
 // ResampleKaiser sets ResamplePoly's Kaiser-window design to 2·half·max(up, down) + 1 taps with shape beta.
 // The default is a half of 10 and a beta of 5.
-// A larger half gives a sharper cutoff, and a largers beta lower sidelobes, as window.Kaiser describes.
+// A larger half gives a sharper cutoff, and a larger beta lower sidelobes, as window.Kaiser describes.
 //
 // Units: half and beta are dimensionless
 //
@@ -140,11 +141,27 @@ func ResampleFilter(h []float64) (option ResampleOption) {
 	return
 }
 
+// ResamplePaddingOdd makes ResamplePoly extend x past each end by odd reflection, 2·x[0] - x[k] at the start,
+// so the slope continues across each end and the first and last outputs don't droop, the same as FiltFilt's PaddingOdd.
+// The extension reaches as far as the filter does, ceil((len(h) - 1)/(2·up)) samples with up and down already reduced,
+// which is 10·max(up, down)/up rounded up for the default filter, and x must be longer than it.
+//
+// Equivalent to:
+//   - scipy.signal.resample_poly's padtype="antireflect"
+//   - matlab resample has none, but decimate(x, q, "fir") pads this way
+func ResamplePaddingOdd() (option ResampleOption) {
+	option = func(c *resampleConfig) {
+		c.odd = true
+	}
+	return
+}
+
 // resampleConfig is ResamplePoly's settings, built from ResampleOptions.
 type resampleConfig struct {
 	half   int
 	beta   float64
 	custom []float64 // ResampleFilter's h, or nil for the Kaiser design
+	odd    bool      // extend x by odd reflection rather than zeros
 }
 
 // validate checks the Kaiser design's settings, and that a custom filter isn't empty
@@ -153,9 +170,9 @@ func (c resampleConfig) validate() (err error) {
 	case c.custom != nil && len(c.custom) == 0:
 		err = fmt.Errorf("%w: ResampleFilter's h is empty", ErrSignalTooShort)
 	case c.custom == nil && c.half < 1:
-		err = fmt.Errorf("%w: ResampleKasier's half is %d, must be at least 1", ErrInvalidParameter, c.half)
+		err = fmt.Errorf("%w: ResampleKaiser's half is %d, must be at least 1", ErrInvalidParameter, c.half)
 	case c.custom == nil && (math.IsNaN(c.beta) || math.IsInf(c.beta, 0)):
-		err = fmt.Errorf("%w: ResampleKasier's beta is %g, must be finite", ErrInvalidParameter, c.beta)
+		err = fmt.Errorf("%w: ResampleKaiser's beta is %g, must be finite", ErrInvalidParameter, c.beta)
 	}
 	return
 }
@@ -171,6 +188,25 @@ func (c resampleConfig) filter(up, down int) (h []float64, err error) {
 		return nil, err
 	}
 	h, err = FIRWin(w, Lowpass(1/float64(rate)))
+	return
+}
+
+// polyphaseResample filters x upsampled by up with h, keeping every down-th output with h's delay removed,
+// ceil(len(x)·up/down) of them, and extends x by odd reflection first if odd is set.
+func polyphaseResample(h, x []float64, up, down int, odd bool) (y []float64, err error) {
+	delay, n := (len(h)-1)/2, (len(x)*up+down-1)/down
+	if !odd {
+		y = polyphaseFilter(h, x, up, down, delay, n)
+		return
+	}
+	// The first output reaches back len(h) - 1 - delay upsampled samples, and the last reaches forward delay, never more.
+	reach := len(h) - 1 - delay
+	e := (reach + up - 1) / up
+	if len(x) <= e {
+		return nil, fmt.Errorf("%w: len(x) = %d must be greater than the odd padding's %d samples", ErrSignalTooShort, len(x), e)
+	}
+	// x now starts e samples later, which is e·up upsampled samples.
+	y = polyphaseFilter(h, paddingOdd.extend(x, e), up, down, delay+e*up, n)
 	return
 }
 

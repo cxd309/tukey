@@ -16,7 +16,9 @@ definition: x upsampled and filtered exactly by up·h, then the output at each
 k·down + (len(h) - 1) // 2, so h's delay is removed. Params give the filter as
 SciPy's default (half and beta null), a Kaiser design of half-length
 half·max(up, down) and beta, which is MATLAB's resample(x, p, q, n, beta), or a
-filter h of its own.
+filter h of its own. padtype is "constant", zeros beyond x's ends, or
+"antireflect", odd reflection, 2·x[0] - x[k], whose definition reflects x far
+enough that the filter never reaches past the extension.
 
 The decimate references are SciPy's own output. n is null for the default order,
 8 for iir and 20·q for fir, where MATLAB's fir default is 30, so the fir cases
@@ -102,6 +104,22 @@ def resample_poly_definition(
     return [filtered[k * down + delay] for k in range(n_out)]
 
 
+def odd_extension(x: np.ndarray, e: int) -> np.ndarray:
+    """x with e samples of odd reflection about each end, 2·x[0] - x[k]"""
+    return np.concatenate([2 * x[0] - x[e:0:-1], x, 2 * x[-1] - x[-2 : -e - 2 : -1]])
+
+
+def resample_poly_antireflect_definition(
+    x: np.ndarray, up: int, down: int, h: np.ndarray
+) -> list[float]:
+    """resample_poly_definition on x extended past the filter's reach by odd reflection"""
+    e = min(len(x) - 1, len(h) // up + 1)
+    filtered = exact_upfirdn(up * h, odd_extension(x, e), up, 1)
+    delay = (len(h) - 1) // 2 + e * up
+    n_out = -(-len(x) * up // down)
+    return [filtered[k * down + delay] for k in range(n_out)]
+
+
 def resample_poly_cases() -> list[tuple[str, np.ndarray, int, int, dict]]:
     """(name, x, up, down, filter) for each vector, filter as written to params"""
     rng = np.random.default_rng(seed=43)
@@ -156,32 +174,68 @@ def resample_poly_cases() -> list[tuple[str, np.ndarray, int, int, dict]]:
     ]
 
 
+def resample_poly_padding_cases() -> list[tuple[str, np.ndarray, int, int, dict]]:
+    """(name, x, up, down, filter) for each vector padded by odd reflection"""
+    rng = np.random.default_rng(seed=53)
+    n = np.arange(300)
+    default = {"half": None, "beta": None, "h": None}
+    return [
+        # a ramp shows the ends no longer droop
+        ("antireflect_ramp", 1 + 0.01 * n, 2, 3, default),
+        ("antireflect_up3_down2", rng.standard_normal(200).cumsum(), 3, 2, default),
+        ("antireflect_down_only", rng.standard_normal(200).cumsum(), 1, 4, default),
+        (
+            "antireflect_cd_to_dat",
+            rng.standard_normal(1000).cumsum(),
+            160,
+            147,
+            default,
+        ),
+        # the shortest x the default filter at 1/4 can reflect, 40 samples each side
+        ("antireflect_shortest", rng.standard_normal(41).cumsum(), 1, 4, default),
+        # an even length reaches one upsampled sample further back than forward
+        (
+            "antireflect_filter_even",
+            rng.standard_normal(100).cumsum(),
+            3,
+            2,
+            {"half": None, "beta": None, "h": sc.signal.firwin(8, 0.3).tolist()},
+        ),
+    ]
+
+
 def generate_resample_poly() -> None:
     """scipy.signal.resample_poly, checked against its definition"""
-    for name, x, up, down, spec in resample_poly_cases():
+    cases = [(*case, "constant") for case in resample_poly_cases()]
+    cases += [(*case, "antireflect") for case in resample_poly_padding_cases()]
+    for name, x, up, down, spec, padtype in cases:
         g = math.gcd(up, down)
         u, d = up // g, down // g
         if spec["h"] is not None:
             h = np.array(spec["h"])
-            got = sc.signal.resample_poly(x, up, down, window=h)
+            got = sc.signal.resample_poly(x, up, down, window=h, padtype=padtype)
         elif spec["half"] is not None:
             h = kaiser_filter(u, d, spec["half"], spec["beta"])
-            got = sc.signal.resample_poly(x, up, down, window=h)
+            got = sc.signal.resample_poly(x, up, down, window=h, padtype=padtype)
         else:
-            got = sc.signal.resample_poly(x, up, down)
+            got = sc.signal.resample_poly(x, up, down, padtype=padtype)
         if u == d == 1:
             exact = x.tolist()  # SciPy returns a copy, unfiltered
         else:
             if spec["h"] is None and spec["half"] is None:
                 h = kaiser_filter(u, d, 10, 5.0)
-            exact = resample_poly_definition(x, u, d, h)
+            definition = resample_poly_definition
+            if padtype == "antireflect":
+                definition = resample_poly_antireflect_definition
+            exact = definition(x, u, d, h)
         assert_close(name, "resample_poly", got, exact)
         write_vector(
             "resample_poly",
             name,
-            "scipy.signal.resample_poly(x, up, down), with the Kaiser design of "
-            "half-length half·max(up, down) and beta, or the filter h, where given",
-            {"x": x.tolist(), "up": up, "down": down, **spec},
+            "scipy.signal.resample_poly(x, up, down, padtype=padtype), with the "
+            "Kaiser design of half-length half·max(up, down) and beta, or the "
+            "filter h, where given",
+            {"x": x.tolist(), "up": up, "down": down, **spec, "padtype": padtype},
             {"y": got.tolist()},
         )
 

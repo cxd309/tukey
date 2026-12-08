@@ -6,5 +6,6 @@
     "down": 2,
     "half": null,
     "beta": null,
-    "h": null
+    "h": null,
+    "padtype": "constant"
   }, "output": {"y": [1.5009092603306669, 0.61448496814078946]}}
