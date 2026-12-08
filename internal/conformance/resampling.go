@@ -154,3 +154,32 @@ func decimateOutputs(source reference.Source) func(v decimateVector) ([]Output, 
 		return
 	}
 }
+
+type resampleVector struct {
+	reference.Meta
+	Params struct {
+		X   []float64 `json:"x"`
+		Num int       `json:"num"`
+	} `json:"params"`
+	Output struct {
+		Y []float64 `json:"y"`
+	} `json:"output"`
+}
+
+// Resample, measured on arm64.
+// The SciPy side is exact, the DFT definition summed in 40 digits, and Resample is within 4.5e-16 of it, on tone.
+// MATLAB's interpft has the upsampling cases only, and Resample is within 5.9e-16 of it, on up_prime.
+var (
+	resampleSciPySuite  = newSuite("Resample", reference.SourceSciPy, "resample", tolerance(1e-14), resampleOutputs)
+	resampleMATLABSuite = newSuite("Resample", reference.SourceMATLAB, "resample", tolerance(1e-14), resampleOutputs)
+)
+
+// resampleOutputs pairs dsp.Resample with a vector's output.
+func resampleOutputs(v resampleVector) (outputs []Output, err error) {
+	y, err := dsp.Resample(v.Params.X, v.Params.Num)
+	if err != nil {
+		return nil, err
+	}
+	outputs = []Output{{Name: "y", Got: y, Want: v.Output.Y}}
+	return
+}

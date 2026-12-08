@@ -330,3 +330,120 @@ func TestResamplePaddingOddTrivial(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, y)
 }
+
+// tone is cos(2π·f·t) + 0.5·sin(2π·g·t) at t = 0, step, 2·step, ..., n samples.
+func tone(n int, f, g, step float64) (x []float64) {
+	x = make([]float64, n)
+	for k := range x {
+		t := float64(k) * step
+		x[k] = math.Cos(2*math.Pi*f*t) + 0.5*math.Sin(2*math.Pi*g*t)
+	}
+	return
+}
+
+// A periodic tone below both Nyquist frequencies is band-limited, so Resample gives the tone itself at the new times,
+// to within the FFT's rounding, in either direction and at even and odd lengths.
+// Measured: worst 3.6e-15.
+func TestResampleBandLimited(t *testing.T) {
+	for _, lengths := range [][2]int{{32, 100}, {33, 100}, {100, 32}, {100, 33}, {64, 97}, {97, 64}} {
+		n, num := lengths[0], lengths[1]
+		f, g := 3/float64(n), 5/float64(n) // whole cycles in n samples
+		y, err := Resample(tone(n, f, g, 1), num)
+		require.NoError(t, err)
+		want := tone(num, f, g, float64(n)/float64(num))
+		for k := range y {
+			assert.InDelta(t, want[k], y[k], 1e-14, "%d to %d, sample %d", n, num, k)
+		}
+	}
+}
+
+// All of an even length's energy in its Nyquist bin, (-1)^k, is halved and split into a pair when upsampling,
+// giving cos(π·k/2) at twice the rate, and downsampling that folds the pair back onto the Nyquist bin.
+// Measured: worst 2.4e-15.
+func TestResampleNyquist(t *testing.T) {
+	nyquist, half := make([]float64, 16), make([]float64, 32)
+	for k := range nyquist {
+		nyquist[k] = math.Pow(-1, float64(k))
+	}
+	for k := range half {
+		half[k] = math.Cos(math.Pi * float64(k) / 2)
+	}
+	up, err := Resample(nyquist, 32)
+	require.NoError(t, err)
+	assert.InDeltaSlice(t, half, up, 1e-14)
+	down, err := Resample(half, 16)
+	require.NoError(t, err)
+	assert.InDeltaSlice(t, nyquist, down, 1e-14)
+}
+
+// Upsampling by a whole factor keeps x's own samples, and downsampling back recovers x,
+// as the upsampled signal has nothing above x's Nyquist frequency.
+// Measured: worst 2.0e-15.
+func TestResampleRoundTrip(t *testing.T) {
+	for _, n := range []int{15, 16, 97} {
+		x := noise(n, uint64(n))
+		for _, factor := range []int{2, 3, 5} {
+			up, err := Resample(x, n*factor)
+			require.NoError(t, err)
+			for k, v := range x {
+				assert.InDelta(t, v, up[k*factor], 1e-14, "n %d, factor %d, sample %d", n, factor, k)
+			}
+			back, err := Resample(up, n)
+			require.NoError(t, err)
+			assert.InDeltaSlice(t, x, back, 1e-14, "n %d, factor %d", n, factor)
+		}
+	}
+}
+
+// A constant stays constant, and a single output is the mean.
+func TestResampleConstantAndMean(t *testing.T) {
+	y, err := Resample([]float64{1.5}, 7)
+	require.NoError(t, err)
+	assert.InDeltaSlice(t, slices.Repeat([]float64{1.5}, 7), y, 1e-15)
+	x := []float64{1, 2, 3, 4, 10}
+	y, err = Resample(x, 1)
+	require.NoError(t, err)
+	assert.InDeltaSlice(t, []float64{4}, y, 1e-15)
+}
+
+// The output has n samples, at every small pair of lengths.
+func TestResampleLength(t *testing.T) {
+	for n := 1; n <= 12; n++ {
+		for num := 1; num <= 12; num++ {
+			y, err := Resample(noise(n, uint64(n)), num)
+			require.NoError(t, err)
+			assert.Len(t, y, num, "%d to %d", n, num)
+		}
+	}
+}
+
+// An n of len(x) returns a copy of x, exactly.
+func TestResampleUnity(t *testing.T) {
+	x := noise(30, 9)
+	y, err := Resample(x, 30)
+	require.NoError(t, err)
+	assert.Equal(t, x, y)
+	y[0]++
+	assert.NotEqual(t, x[0], y[0], "an n of len(x) returns a copy, not x itself")
+}
+
+func TestResampleLeavesInputUnchanged(t *testing.T) {
+	x := noise(40, 10)
+	xCopy := slices.Clone(x)
+	for _, n := range []int{16, 40, 100} {
+		_, err := Resample(x, n)
+		require.NoError(t, err)
+		assert.Equal(t, xCopy, x)
+	}
+}
+
+func TestResampleErrors(t *testing.T) {
+	for _, n := range []int{0, -1, math.MinInt} {
+		_, err := Resample(noise(10, 11), n)
+		assert.ErrorIs(t, err, ErrInvalidLength, "n %d", n)
+	}
+	for _, x := range [][]float64{nil, {}} {
+		_, err := Resample(x, 5)
+		assert.ErrorIs(t, err, ErrSignalTooShort)
+	}
+}

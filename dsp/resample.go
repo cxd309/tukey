@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/cxd309/tukey/fft"
 	"github.com/cxd309/tukey/internal/floats"
 	"github.com/cxd309/tukey/window"
 )
@@ -153,6 +154,59 @@ func ResamplePaddingOdd() (option ResampleOption) {
 	option = func(c *resampleConfig) {
 		c.odd = true
 	}
+	return
+}
+
+// Resample resamples x to n samples with the Fourier method, taking x as one period of a periodic signal.
+// It keeps x's spectrum up to the lower of the two Nyquist frequencies, and pads with zeros above it,
+// so it's an ideal low-pass filter when downsampling, and ideal band-limited interpolation when upsampling.
+// y[k] lines up with x at k·len(x)/n samples.
+//
+//	y, err := dsp.Resample(x, 3*len(x)) // 3 times the rate, for a periodic x
+//
+// When the shorter of len(x) and n is even, its Nuquist bin has no pair.
+// It's halved when upsampling, as it splits into a pair at the new rate,
+// and doubled when downsampling, as the pair at the new Nyquist frequency folds onto it.
+// Any jump from x's last sample back to its first rings through the whole output,
+// so for a signal that isn't periodic, ResamplePoly is usually the better choice.
+// An n of len(x) returns a copy of x.
+//
+// Units:
+//   - y is in x's unit
+//   - n is a count of samples
+//
+// Returns:
+//   - ErrInvalidLength for an n below 1
+//   - ErrSignalTooShort for an empty x
+//
+// Equivalent to:
+//   - scipy.signal.resample(x, n)
+//   - matlab interpft(x, n) when upsampling, whose downsampling picks samples rather than filtering
+func Resample(x []float64, n int) (y []float64, err error) {
+	if n < 1 {
+		return nil, fmt.Errorf("%w: Resample's n is %d, must be at least 1", ErrInvalidLength, n)
+	}
+	if len(x) == 0 {
+		return nil, fmt.Errorf("%w: Resample's x is empty", ErrSignalTooShort)
+	}
+	if n == len(x) {
+		return slices.Clone(x), nil
+	}
+	// NormForward on both transforms gives the definition's 1/len(x), with no num/len(x) factor to round
+	spectrum, err := fft.ForwardReal(x, fft.NormForward())
+	if err != nil {
+		return nil, err
+	}
+	m := min(len(x), n)
+	spectrum = spectrum[:m/2+1]
+	if m%2 == 0 {
+		if n < len(x) {
+			spectrum[m/2] *= 2
+		} else {
+			spectrum[m/2] /= 2
+		}
+	}
+	y, err = fft.InverseReal(spectrum, n, fft.NormForward())
 	return
 }
 
