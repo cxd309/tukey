@@ -1,0 +1,6 @@
+{"description": "interpft(x, 5)", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "x": [
+      1.5
+    ],
+    "num": 5
+  }, "output": {"y": [1.5, 1.5, 1.5, 1.5, 1.5]}}

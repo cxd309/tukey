@@ -1,5 +1,5 @@
 """
-Resampling: upfirdn, resample_poly and decimate
+Resampling: upfirdn, resample_poly, decimate and resample
 
 The upfirdn references are exact: x upsampled by inserting up - 1 zeros between
 samples, convolved exactly with h (each output an exact sum of exact products,
@@ -23,10 +23,18 @@ enough that the filter never reaches past the extension.
 The decimate references are SciPy's own output. n is null for the default order,
 8 for iir and 20·q for fir, where MATLAB's fir default is 30, so the fir cases
 with an n of 30 are the ones whose filter both share.
+
+The resample references are exact: the DFT definition of SciPy's FFT method,
+summed in 40 digits and rounded once. x's real spectrum is cut or padded with
+zeros to num samples. If the shorter length m is even and num isn't len(x), the
+unpaired bin at m/2 is doubled when downsampling, as the bins at ±m/2 fold onto
+it, and halved when upsampling, as it splits into a pair. Its imaginary part is
+dropped there, as is the DC bin's, and the result scaled by num/len(x).
 """
 
 import math
 
+import mpmath as mp
 import numpy as np
 import scipy as sc
 
@@ -281,4 +289,84 @@ def generate_decimate() -> None:
             "through sosfiltfilt for iir, and firwin(20·q + 1, 1/q) through resample_poly for fir",
             {"x": x.tolist(), "q": q, "n": n, "ftype": ftype},
             {"y": y.tolist()},
+        )
+
+
+def exact_resample(x: np.ndarray, num: int) -> list[float]:
+    """scipy.signal.resample's FFT method, from its DFT definition, each output rounded once"""
+    n = len(x)
+    m = min(n, num)
+    with mp.workdps(40):
+        xs = [mp.mpf(float(v)) for v in x]
+        # X[j] for the bins kept, 0 to m // 2, from the n-th roots of unity
+        roots = [mp.expjpi(mp.mpf(-2 * r) / n) for r in range(n)]
+        spectrum = [
+            mp.fsum(v * roots[(j * k) % n] for k, v in enumerate(xs))
+            for j in range(m // 2 + 1)
+        ]
+        if m % 2 == 0 and num != n:
+            spectrum[m // 2] *= 2 if num < n else mp.mpf(1) / 2
+        # irfft at length num: bins above 0 and below num/2 pair with their conjugates,
+        # and DC and an even num's Nyquist bin are taken as real
+        roots = [mp.expjpi(mp.mpf(2 * r) / num) for r in range(num)]
+        y = []
+        for k in range(num):
+            terms = [mp.re(spectrum[0])]
+            for j in range(1, len(spectrum)):
+                if 2 * j == num:
+                    terms.append(mp.re(spectrum[j]) * (-1) ** k)
+                else:
+                    terms.append(2 * mp.re(spectrum[j] * roots[(j * k) % num]))
+            y.append(float(mp.fsum(terms) / n))
+    return y
+
+
+def resample_cases() -> list[tuple[str, np.ndarray, int]]:
+    """(name, x, num) for each vector"""
+    rng = np.random.default_rng(seed=59)
+    k32 = np.arange(32)
+    return [
+        # the shorter length even, so the unpaired bin at m/2 is halved
+        ("up_even", rng.standard_normal(16), 40),
+        ("up_odd", rng.standard_normal(15), 40),
+        ("up_integer", rng.standard_normal(20), 80),
+        # the shorter length even, so the unpaired bin at m/2 is doubled
+        ("down_even", rng.standard_normal(40), 16),
+        ("down_odd", rng.standard_normal(40), 15),
+        ("down_from_odd", rng.standard_normal(41), 20),
+        # prime lengths, the FFT's slowest
+        ("up_prime", rng.standard_normal(97), 128),
+        ("down_prime", rng.standard_normal(128), 97),
+        ("unity", rng.standard_normal(30), 30),
+        # a single output is the mean
+        ("to_one", rng.standard_normal(10), 1),
+        ("from_one", np.array([1.5]), 5),
+        ("from_two", np.array([1.0, -2.0]), 7),
+        # whole cycles, so the band-limited signal is the tone itself at the new times
+        (
+            "tone",
+            np.cos(2 * np.pi * 3 * k32 / 32) + 0.5 * np.sin(2 * np.pi * 5 * k32 / 32),
+            100,
+        ),
+        # all the energy in the Nyquist bin, halved and split into a pair when upsampling
+        ("nyquist", (-1.0) ** k32, 48),
+        # a jump between the ends rings through the whole output
+        ("ramp", 1 + 0.01 * np.arange(100), 150),
+        ("large", rng.standard_normal(480), 441),
+    ]
+
+
+def generate_resample() -> None:
+    """scipy.signal.resample's FFT method, exact"""
+    for name, x, num in resample_cases():
+        exact = exact_resample(x, num)
+        assert_close(name, "resample", sc.signal.resample(x, num), exact)
+        write_vector(
+            "resample",
+            name,
+            "the exact scipy.signal.resample(x, num): x's real spectrum cut or padded to num "
+            "samples, the unpaired bin at an even min(len(x), num) doubled or halved, "
+            "inverted and scaled by num/len(x)",
+            {"x": x.tolist(), "num": num},
+            {"y": exact},
         )

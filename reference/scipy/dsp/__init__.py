@@ -51,6 +51,7 @@ from dsp.reductions import (
 )
 from dsp.resampling import (
     generate_decimate,
+    generate_resample,
     generate_resample_poly,
     generate_upfirdn,
 )
@@ -117,4 +118,5 @@ GENERATORS = [
     generate_upfirdn,
     generate_resample_poly,
     generate_decimate,
+    generate_resample,
 ]

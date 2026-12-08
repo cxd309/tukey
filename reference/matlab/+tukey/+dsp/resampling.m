@@ -1,7 +1,7 @@
 function g = resampling()
-    % RESAMPLING Resampling: upfirdn, resample and decimate.
-    categories = {"upfirdn", "resample_poly", "decimate"};
-    runs = {@upfirdnVector, @resampleVector, @decimateVector};
+    % RESAMPLING Resampling: upfirdn, resample, decimate and interpft.
+    categories = {"upfirdn", "resample_poly", "decimate", "resample"};
+    runs = {@upfirdnVector, @resampleVector, @decimateVector, @interpftVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -71,4 +71,19 @@ function [output, description] = decimateVector(params)
     else
         description = description + ")";
     end
+end
+
+function [output, description] = interpftVector(params)
+    % interpft pads x's spectrum with zeros, the same as SciPy's resample
+    % when upsampling. When downsampling it interpolates up to a common
+    % multiple and picks samples, which aliases, so those cases have no
+    % equivalent.
+    output = [];
+    description = "";
+    if params.num < numel(params.x)
+        return
+    end
+    y = interpft(params.x(:), params.num);
+    output = struct("y", encode.vec(y));
+    description = sprintf("interpft(x, %d)", params.num);
 end
