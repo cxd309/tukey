@@ -8,12 +8,12 @@ How to port existing applications from MATLAB or how to use tukey for engineers 
 
 tukey is four packages, each usable on its own:
 
-| Package          | For                                                                         | MATLAB                                            |
-| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
-| `tukey/fft`      | [Fourier transforms](#fft)                                                  | `fft`, `ifft` and their helpers                   |
-| `tukey/window`   | [window functions](#window)                                                 | `hann`, `kaiser` and the other windows            |
-| `tukey/waveform` | [test signals](#waveform)                                                   | `chirp`, `square`, `gauspuls`, `sinc`, noise etc. |
-| `tukey/dsp`      | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `butter`, `filtfilt`, `findpeaks`, `pwelch`, etc. |
+| Package          | For                                                                                     | MATLAB                                                        |
+| ---------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `tukey/fft`      | [Fourier transforms](#fft)                                                              | `fft`, `ifft` and their helpers                               |
+| `tukey/window`   | [window functions](#window)                                                             | `hann`, `kaiser` and the other windows                        |
+| `tukey/waveform` | [test signals](#waveform)                                                               | `chirp`, `square`, `gauspuls`, `sinc`, noise etc.             |
+| `tukey/dsp`      | [filter design, filtering, signals, resampling, spectral analysis and reductions](#dsp) | `butter`, `filtfilt`, `findpeaks`, `resample`, `pwelch`, etc. |
 
 ## The basics
 
@@ -261,6 +261,38 @@ The noise functions take a length `n` rather than sample times.
   `SearchFast()` rounds the same way as MATLAB.
   Only `findsignal`'s default options are supported so far.
 - `Interp1` needs `x` strictly increasing.
+
+### Resampling
+
+| MATLAB                               | tukey                                                             |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `y = upfirdn(x, h, p, q)`            | `y, err := dsp.UpFirDn(h, x, p, q)`                               |
+| `y = resample(x, p, q)`              | `y, err := dsp.ResamplePoly(x, p, q)`                             |
+| `resample(x, p, q, n, beta)`         | `dsp.ResamplePoly(x, p, q, dsp.ResampleKaiser(n, beta))`          |
+| `resample(x, p, q, b)`               | `dsp.ResamplePoly(x, p, q, dsp.ResampleFilter(h))`, with h as b/p |
+| `y = decimate(x, r)`                 | `y, err := dsp.Decimate(x, r, dsp.MATLABDecimate())`              |
+| `decimate(x, r, n)`                  | `dsp.Decimate(x, r, dsp.MATLABDecimate(), dsp.DecimateOrder(n))`  |
+| `decimate(x, r, 'fir')`              | `dsp.Decimate(x, r, dsp.MATLABDecimate(), dsp.DecimateFIR())`     |
+| `y = interpft(x, n)`, n ≥ `numel(x)` | `y, err := dsp.Resample(x, n)`                                    |
+
+#### Differences to note:
+
+- `UpFirDn` takes `h` first, the same as SciPy, where `upfirdn` takes `x` first.
+  An empty `x` gives an empty slice, where `upfirdn` errors.
+- `ResampleFilter` scales `h` by `p` itself, where `resample(x, p, q, b)` uses `b` as given, so pass `b/p`.
+  For an even-length `b`, `resample`'s delay is one upsampled sample longer, so the two are offset.
+- `ResamplePaddingOdd()` extends `x` by odd reflection before filtering, which `resample` doesn't have.
+- Without `MATLABDecimate()`, `Decimate` follows SciPy.
+  It keeps every r-th sample from the first, where `decimate` ends at the last,
+  so they keep the same samples only when `numel(x) - 1` is a multiple of r.
+  Its FIR filter has 20·r + 1 taps, where `decimate`'s is `fir1(30, 1/r)`,
+  and it pads with zeros, where `decimate` extends `x` by odd reflection, `DecimatePaddingOdd()`.
+- `Decimate`'s IIR filter runs as second-order sections, where `decimate` uses `[b, a]`,
+  which loses digits as r grows, so they differ by about 1e-8 at r = 13.
+  Above r = 13, decimate in stages, as `decimate` warns.
+- `Resample` low-pass filters when downsampling, where `interpft` picks samples of an interpolation, which aliases,
+  so `interpft` is its equivalent only when upsampling.
+- `resample`'s non-uniform and timetable forms aren't supported.
 
 ### Spectral analysis
 

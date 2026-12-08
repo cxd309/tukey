@@ -8,12 +8,12 @@ How to port existing applications from SciPy, or how to use tukey for engineers 
 
 tukey is four packages, each usable on its own, mirroring SciPy's:
 
-| Package          | For                                                                         | SciPy                                                         |
-| ---------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `tukey/fft`      | [Fourier transforms](#fft)                                                  | `scipy.fft`                                                   |
-| `tukey/window`   | [window functions](#window)                                                 | `scipy.signal.windows`                                        |
-| `tukey/waveform` | [test signals](#waveform)                                                   | `scipy.signal`'s waveforms, and `numpy.sinc`                  |
-| `tukey/dsp`      | [filter design, filtering, signals, spectral analysis and reductions](#dsp) | `scipy.signal`, and NumPy's `sum`, `percentile`, `diff`, etc. |
+| Package          | For                                                                                     | SciPy                                                         |
+| ---------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `tukey/fft`      | [Fourier transforms](#fft)                                                              | `scipy.fft`                                                   |
+| `tukey/window`   | [window functions](#window)                                                             | `scipy.signal.windows`                                        |
+| `tukey/waveform` | [test signals](#waveform)                                                               | `scipy.signal`'s waveforms, and `numpy.sinc`                  |
+| `tukey/dsp`      | [filter design, filtering, signals, resampling, spectral analysis and reductions](#dsp) | `scipy.signal`, and NumPy's `sum`, `percentile`, `diff`, etc. |
 
 ## The basics
 
@@ -219,6 +219,33 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
   It returns each peak's index and height.
   `wlen`, `rel_height` and `plateau_size` aren't supported.
 - `Envelope` keeps the Nyquist bin, which `scipy.signal.envelope` drops, and adds an RMS envelope, `EnvelopeRMS(n)`.
+
+### Resampling
+
+| SciPy                                               | tukey                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `upfirdn(h, x, up, down)`                           | `y, err := dsp.UpFirDn(h, x, up, down)`                    |
+| `resample_poly(x, up, down)`                        | `y, err := dsp.ResamplePoly(x, up, down)`                  |
+| `resample_poly(x, up, down, window=('kaiser', b))`  | `dsp.ResamplePoly(x, up, down, dsp.ResampleKaiser(10, b))` |
+| `resample_poly(x, up, down, window=h)`              | `dsp.ResamplePoly(x, up, down, dsp.ResampleFilter(h))`     |
+| `resample_poly(x, up, down, padtype='antireflect')` | `dsp.ResamplePoly(x, up, down, dsp.ResamplePaddingOdd())`  |
+| `decimate(x, q)`                                    | `y, err := dsp.Decimate(x, q)`                             |
+| `decimate(x, q, n)`                                 | `dsp.Decimate(x, q, dsp.DecimateOrder(n))`                 |
+| `decimate(x, q, ftype='fir')`                       | `dsp.Decimate(x, q, dsp.DecimateFIR())`                    |
+| `resample(x, num)`                                  | `y, err := dsp.Resample(x, num)`                           |
+
+#### Differences to note:
+
+- `ResampleKaiser`'s first argument is the half-length factor, which `resample_poly` fixes at 10.
+  For a window other than Kaiser, design the filter with `FIRWin` and pass it to `ResampleFilter`.
+- `ResamplePoly` pads with zeros, `padtype='constant'`, or by odd reflection, `ResamplePaddingOdd()`.
+  The other `padtype`s aren't supported yet, and `UpFirDn` has no `mode`.
+- `UpFirDn` of an empty `x` is empty, where `upfirdn` gives `ceil((len(h) - up) / down)` zeros.
+- `Decimate` with a `q` of 1 returns a copy of `x`, where `decimate` still filters it.
+  `DecimatePaddingOdd()` extends `x` by odd reflection in the FIR mode, which `decimate` doesn't have.
+  `zero_phase=False` and a `dlti` filter aren't supported.
+- `Resample` with `n` equal to `len(x)` returns `x` exactly, where `resample` gives it back to within rounding.
+  An empty `x` is an error, and `t`, `window` and `domain` aren't supported.
 
 ### Spectral analysis
 

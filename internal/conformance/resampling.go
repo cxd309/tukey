@@ -122,7 +122,7 @@ func isSmallDecimation(file string) (ok bool) {
 	return
 }
 
-// Decimate, measured on arm64, each tolerance about 10 times the worst.
+// Decimate, measured on both architectures, each tolerance about 10 times the worst.
 // SciPy also filters by sections, and is within 3.3e-14, on iir_q13, from Cheby1's design rounding magnified near z = 1.
 // MATLAB filters by b and a, which loses more as q grows: 2.6e-11 at q = 5 and 2.6e-8 at q = 13.
 // Its FIR cases, padded by odd reflection, are within 6.7e-16.
@@ -166,8 +166,8 @@ type resampleVector struct {
 	} `json:"output"`
 }
 
-// Resample, measured on arm64.
-// The SciPy side is exact, the DFT definition summed in 40 digits, and Resample is within 4.5e-16 of it, on tone.
+// Resample, measured on both architectures.
+// The SciPy side is exact, the DFT definition summed in 40 digits, and Resample is within 4.6e-16 of it, on up_prime.
 // MATLAB's interpft has the upsampling cases only, and Resample is within 5.9e-16 of it, on up_prime.
 var (
 	resampleSciPySuite  = newSuite("Resample", reference.SourceSciPy, "resample", tolerance(1e-14), resampleOutputs)
