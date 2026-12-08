@@ -49,6 +49,12 @@ from dsp.reductions import (
     generate_sum,
     generate_trapezoid,
 )
+from dsp.resampling import (
+    generate_decimate,
+    generate_resample,
+    generate_resample_poly,
+    generate_upfirdn,
+)
 from dsp.smoothing import generate_medfilt, generate_savgol_filter
 from dsp.spectral import (
     generate_periodogram,
@@ -109,4 +115,8 @@ GENERATORS = [
     generate_correlate,
     generate_medfilt,
     generate_savgol_filter,
+    generate_upfirdn,
+    generate_resample_poly,
+    generate_decimate,
+    generate_resample,
 ]

@@ -1,0 +1,35 @@
+{
+  "description": "the exact scipy.signal.upfirdn(h, x, up, down): x upsampled with zeros, convolved with h, then every down-th output from the first",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "h": [
+      1.0,
+      2.0,
+      3.0
+    ],
+    "x": [
+      1.0,
+      10.0,
+      100.0,
+      1000.0
+    ],
+    "up": 2,
+    "down": 1
+  },
+  "output": {
+    "y": [
+      1.0,
+      2.0,
+      13.0,
+      20.0,
+      130.0,
+      200.0,
+      1300.0,
+      2000.0,
+      3000.0
+    ]
+  }
+}

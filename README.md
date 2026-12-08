@@ -14,12 +14,12 @@ Named after [John Tukey](https://en.wikipedia.org/wiki/John_Tukey), co-inventor 
 
 The library is four packages, mirroring SciPy, each usable on its own:
 
-| Package          | Mirrors                  | For                                                               |
-| ---------------- | ------------------------ | ----------------------------------------------------------------- |
-| `tukey/fft`      | `scipy.fft`              | FFTs of any length                                                |
-| `tukey/window`   | `scipy.signal.windows`   | Window functions                                                  |
-| `tukey/waveform` | `scipy.signal` waveforms | Test signals: chirps, tones, square waves, pulses and noise       |
-| `tukey/dsp`      | `scipy.signal`           | Filter design and filtering, spectral estimation, peaks, analysis |
+| Package          | Mirrors                  | For                                                                           |
+| ---------------- | ------------------------ | ----------------------------------------------------------------------------- |
+| `tukey/fft`      | `scipy.fft`              | FFTs of any length                                                            |
+| `tukey/window`   | `scipy.signal.windows`   | Window functions                                                              |
+| `tukey/waveform` | `scipy.signal` waveforms | Test signals: chirps, tones, square waves, pulses and noise                   |
+| `tukey/dsp`      | `scipy.signal`           | Filter design and filtering, resampling, spectral estimation, peaks, analysis |
 
 ## Usage
 
@@ -64,6 +64,9 @@ f, err = dsp.Ellip(order, 0.5, 60, band)
 
 y, err = dsp.MedFilt(x, 5)          // spikes removed, steps kept
 y, err = dsp.SavGolFilter(x, 21, 3) // noise smoothed, peaks kept
+
+y, err = dsp.ResamplePoly(x, 160, 147) // 44.1 kHz to 48 kHz
+y, err = dsp.Decimate(x, 4)            // a quarter of the rate, filtered first so nothing aliases
 
 // the window sets the segment length
 psd, err := dsp.Welch(x, fs, w)      // power spectral density, half-overlapped segments

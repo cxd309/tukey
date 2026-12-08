@@ -1,6 +1,6 @@
 // Package dsp is offline signal processing for engineers:
 // filter design, filtering, frequency response, conditioning, smoothing, peaks,
-// alignment, spectral analysis and reductions.
+// alignment, resampling, spectral analysis and reductions.
 // It works on whole signals as []float64, uses only the standard library,
 // and is checked against SciPy and MATLAB, which the tables in docs/accuracy.md measure.
 //
@@ -64,6 +64,14 @@
 //	Hilbert              hilbert                       hilbert
 //	Envelope             envelope                      envelope
 //	FindSignal                                         findsignal
+//
+// # Resampling
+//
+//	tukey                SciPy                MATLAB
+//	UpFirDn              upfirdn              upfirdn
+//	ResamplePoly         resample_poly        resample
+//	Decimate             decimate             decimate, with MATLABDecimate
+//	Resample             resample             interpft, when upsampling
 //
 // # Spectral analysis
 //
@@ -132,6 +140,15 @@
 //   - FindPeaks follows SciPy's rules, and MATLABPeaks MATLAB's,
 //     whose MinPeakDistance d is MinPeakDistance(d+1)
 //   - FindSignal's distance is exact, where MATLAB's rounds, and SearchFast rounds the same way as MATLAB
+//
+// Resampling:
+//   - UpFirDn takes h first, same as SciPy, where MATLAB's upfirdn takes x first
+//   - ResamplePoly and DecimateFIR take x as 0 beyond its ends, same as SciPy and MATLAB's resample,
+//     and ResamplePaddingOdd and DecimatePaddingOdd extend it by odd reflection, same as MATLAB's FIR decimate
+//   - Decimate keeps every q-th sample from the first, same as SciPy,
+//     and MATLABDecimate MATLAB's, ending at the last, with its padding and FIR order
+//   - a ratio of 1, or a q of 1, returns a copy of x, where SciPy's decimate still filters
+//   - Resample assumes x is periodic, so use ResamplePoly for a signal that isn't
 //
 // Spectral analysis:
 //   - there's no default window or segment length, as together they set the trade-off between time and frequency resolution

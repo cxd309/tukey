@@ -198,6 +198,21 @@ SciPy has no `fillmissing`, RMS envelope or `findsignal`,
 so for `FillMissing`, `Envelope` and `FindSignal` the SciPy side is MATLAB's documented definition, built from SciPy and NumPy.
 MATLAB's own vectors confirm each definition.
 
+### Resampling
+
+| Function       | Against SciPy | Against MATLAB                 |
+| -------------- | ------------- | ------------------------------ |
+| `UpFirDn`      | exact *       | 2.9e-16                        |
+| `ResamplePoly` | 7.8e-16       | 8.5e-16                        |
+| `Decimate`     | 3.3e-14       | 2.6e-11, with `MATLABDecimate` |
+| `Resample`     | 4.6e-16 *     | 5.9e-16, upsampling only       |
+
+`UpFirDn`'s SciPy side is each output's exact sum of exact products.
+`ResamplePoly` includes `ResamplePaddingOdd`, against `padtype='antireflect'`.
+`Resample`'s SciPy side is the DFT definition summed exactly, and MATLAB's is `interpft`.
+`Decimate`'s IIR filter cuts off at 0.8/q, so its poles approach z = 1 as q grows, and its figures are set at q = 8 and 13.
+Against MATLAB, its large factors are in [the difficult filters](#the-difficult-filters).
+
 ### Spectral analysis
 
 | Function                | Against SciPy | Against MATLAB |
@@ -245,6 +260,13 @@ SciPy and MATLAB differ from each other on these filters by as much.
 At DC the 0.001 low-pass's gain is exactly 1, and `Freqz` gives 1 + 1.6e-12 where MATLAB gives 1 + 1.3e-11,
 so much of the difference is MATLAB's.
 
+`Decimate` at q = 8 and 13 is checked against MATLAB separately too, as `decimate` filters by `[b, a]`,
+whose digits are lost as the cutoff of 0.8/q falls.
+
+| Function                 | Against SciPy | Against MATLAB |
+| ------------------------ | ------------- | -------------- |
+| `Decimate`, q = 8 and 13 | 3.3e-14       | 2.6e-8         |
+
 ## Where SciPy is off
 
 These are why some comparisons are against the exact answer.
@@ -283,6 +305,8 @@ These set the larger figures against MATLAB.
 - `diric` rounds n·x/2 the same as SciPy's, 1.2e-7 off near x = 10^6, and within 3.8e-14 away from its peaks and large x.
 - `sinc` gives up to 7.1e-17 at the integers, where the exact answer is 0, so it's compared relative to the peak.
 - `sawtooth` scales t to a fraction of a cycle before its ramps, 9.0e-15 off.
+- `decimate` filters by `[b, a]`, which loses digits as r grows, 2.6e-11 at r = 5 and 2.6e-8 at r = 13,
+  where SciPy's sections agree with tukey's within 3.3e-14.
 
 ## Not compared
 
@@ -294,6 +318,8 @@ These set the larger figures against MATLAB.
 - MATLAB's `grpdelay` on `butter(8, 0.01)`'s (b, a), which is 7.3% off.
 - MATLAB's `medfilt1` at a midpoint of two subnormals, and `sgolayfilt` at n = 101, degree 10, which are in a suite of their own.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
+- `resample(x, p, q, b)` with an even-length `b`, whose delay is one upsampled sample longer than SciPy's,
+  `ResamplePaddingOdd` against MATLAB, which has none, and `interpft` when downsampling, as it aliases.
 - Noise sample by sample, as the random generators differ, and MATLAB's `'pink'` and `'brown'`, which use their own filters.
 - MATLAB's `square` and `sawtooth` at the samples one ULP beyond -4π and -2π, where its `mod` and `rem` put a time
   within round-off of 2π·k on the other side of an edge, and `rectpuls` at its edges' neighbours, which it puts an ULP to the left.

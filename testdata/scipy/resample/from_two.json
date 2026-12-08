@@ -1,0 +1,25 @@
+{
+  "description": "the exact scipy.signal.resample(x, num): x's real spectrum cut or padded to num samples, the unpaired bin at an even min(len(x), num) doubled or halved, inverted and scaled by num/len(x)",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      1.0,
+      -2.0
+    ],
+    "num": 7
+  },
+  "output": {
+    "y": [
+      1.0,
+      0.4352347027881003,
+      -0.8337814009344716,
+      -1.8514533018536288,
+      -1.8514533018536288,
+      -0.8337814009344716,
+      0.4352347027881003
+    ]
+  }
+}

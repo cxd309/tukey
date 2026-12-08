@@ -22,6 +22,7 @@ What tukey has, and what's planned or not.
 | v1.0    | Stable API             | code, documentation and API reviewed for consistency, intended to be stable from here                                                                     |
 | v1.1    | Waveforms              | `tukey/waveform`: `Chirp`, `SweepPoly`, `Tone`, `Square`, `Sawtooth`, the pulses, `Sinc`, `Diric` and `Timebase`, keeping their phase exact               |
 | v1.2    | Noise                  | `WhiteNoise`, `ColouredNoise` and the pink, brown, blue and violet colours, by Kasdin's filter, truncated as MATLAB does, or by FFT shaping               |
+| v1.3    | Resampling             | `UpFirDn` by polyphase filtering, `ResamplePoly`, `Decimate` with SciPy's and MATLAB's conventions, and `Resample` by the FFT                             |
 
 ## Planned
 
@@ -32,7 +33,8 @@ Valuable, and planned as demand appears, in no particular order.
 - Conversions:
   (b, a) to zeros, poles and gain, and to sections, the same as SciPy's `tf2zpk` and `tf2sos`.
 - Resampling:
-  `ResamplePoly`, `Decimate` and `UpFirDn`.
+  padding modes beyond zeros and odd reflection for `ResamplePoly`, `DecimateFIR` and `UpFirDn`, such as SciPy's mean, line and wrap,
+  and `Resample`'s spectral window.
 - Spectral analysis:
   `ISTFT`, the inverse of `STFT`, and `CSD`, `Coherence` and `LombScargle`.
 - Waveforms:
