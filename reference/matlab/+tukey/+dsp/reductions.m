@@ -1,10 +1,13 @@
 function g = reductions()
     % REDUCTIONS Reductions: sum and mean, differences and gradients,
-    % running sums and trapezoidal integrals, and percentiles.
+    % running sums and trapezoidal integrals, percentiles and
+    % trimmed means.
     categories = {"sum", "mean", "diff", "gradient", "cumsum", ...
-                  "trapezoid", "cumulative_trapezoid", "percentile"};
+                  "trapezoid", "cumulative_trapezoid", "percentile", ...
+                  "trim_mean"};
     runs = {@sumVector, @meanVector, @diffVector, @gradientVector, ...
-            @cumsumVector, @trapzVector, @cumtrapzVector, @prctileVector};
+            @cumsumVector, @trapzVector, @cumtrapzVector, @prctileVector, ...
+            @trimmeanVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -60,4 +63,23 @@ function [output, description] = prctileVector(params)
     end
     output = struct("values", encode.vec(prctile(params.x, params.p)));
     description = "prctile(x, p)";
+end
+
+function [output, description] = trimmeanVector(params)
+    % Needs the Statistics and Machine Learning Toolbox. trimmean takes the
+    % total percentage across both ends, below 100, so half from each end
+    % has no equivalent.
+    output = [];
+    description = "";
+    if any(params.proportion >= 0.5)
+        return
+    end
+    flag = "floor";
+    if params.rounding == "nearest"
+        flag = "round";
+    end
+    means = arrayfun(@(p) trimmean(params.x, 200 * p, flag), ...
+                     params.proportion);
+    output = struct("means", encode.vec(means));
+    description = sprintf("trimmean(x, 200 * proportion, ""%s"")", flag);
 end

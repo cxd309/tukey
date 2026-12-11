@@ -1,0 +1,29 @@
+{
+  "description": "exactly scipy.stats.trim_mean(x, proportion)",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      8.0,
+      1.0,
+      512.0,
+      32.0,
+      2.0,
+      128.0,
+      4.0,
+      256.0,
+      16.0
+    ],
+    "proportion": [
+      0.5
+    ],
+    "rounding": "floor"
+  },
+  "output": {
+    "means": [
+      16.0
+    ]
+  }
+}

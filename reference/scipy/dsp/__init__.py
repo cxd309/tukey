@@ -49,6 +49,7 @@ from dsp.reductions import (
     generate_percentile,
     generate_sum,
     generate_trapezoid,
+    generate_trim_mean,
 )
 from dsp.resampling import (
     generate_decimate,
@@ -112,6 +113,7 @@ GENERATORS = [
     generate_trapezoid,
     generate_cumulative_trapezoid,
     generate_percentile,
+    generate_trim_mean,
     generate_convolve,
     generate_correlate,
     generate_medfilt,
