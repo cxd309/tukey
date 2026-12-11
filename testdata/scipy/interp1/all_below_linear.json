@@ -1,0 +1,41 @@
+{
+  "description": "exactly scipy.interpolate.interp1d(x, y, fill_value='extrapolate')(xi)",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "y": [
+      3.0,
+      1.0,
+      4.0,
+      1.0,
+      5.0
+    ],
+    "xi": [
+      -5.0,
+      -4.0,
+      -3.0,
+      -2.0,
+      -1.0
+    ],
+    "extrapolate": "linear",
+    "value": null
+  },
+  "output": {
+    "yi": [
+      13.0,
+      11.0,
+      9.0,
+      7.0,
+      5.0
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{"description": "interp1(x, y, xi, \"linear\", \"extrap\")", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "x": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "y": [
+      3.0,
+      1.0,
+      4.0,
+      1.0,
+      5.0
+    ],
+    "xi": [
+      -5.0,
+      -4.0,
+      -3.0,
+      -2.0,
+      -1.0
+    ],
+    "extrapolate": "linear",
+    "value": null
+  }, "output": {"yi": [13, 11, 9, 7, 5]}}

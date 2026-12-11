@@ -1,5 +1,6 @@
 """Conditioning and reductions: detrending, interpolation, filling gaps, RMS"""
 
+from fractions import Fraction
 from typing import Final
 
 import numpy as np
@@ -33,9 +34,30 @@ def generate_detrend() -> None:
             )
 
 
+def exact_interp1(
+    x: np.ndarray, y: np.ndarray, xi: np.ndarray, extrapolate: str, value: float | None
+) -> list[float]:
+    """linear interpolation in rational arithmetic, rounded once, and outside x's range
+    the line through the nearest two points, the nearest value, or a constant value"""
+    yi = []
+    for q in xi:
+        if extrapolate == "constant" and not x[0] <= q <= x[-1]:
+            yi.append(value)
+            continue
+        if extrapolate == "nearest":
+            q = min(max(q, x[0]), x[-1])
+        # the segment q is in, or the end segment nearest to it
+        k = min(max(int(np.searchsorted(x, q)) - 1, 0), len(x) - 2)
+        x0, y0, x1, y1 = (Fraction(float(v)) for v in (x[k], y[k], x[k + 1], y[k + 1]))
+        yi.append(float(y0 + (y1 - y0) * (Fraction(float(q)) - x0) / (x1 - x0)))
+    return yi
+
+
 def generate_interp1() -> None:
-    """linear interpolation, NaN outside the data range: scipy.interpolate.interp1d
-    with bounds_error=False, which is also MATLAB's interp1"""
+    """linear interpolation, with each choice outside the data range: NaN, as
+    scipy.interpolate.interp1d with bounds_error=False and MATLAB's interp1 give,
+    or exactly extrapolated from the end segments, held at the end values, or set
+    to a constant value"""
     rng = np.random.default_rng(seed=2)
     nonuniform = np.sort(rng.uniform(0, 10, 20))
     cases = {
@@ -60,9 +82,82 @@ def generate_interp1() -> None:
             "interp1",
             name,
             "scipy.interpolate.interp1d(x, y, bounds_error=False)(xi)",
-            {"x": x.tolist(), "y": y.tolist(), "xi": xi.tolist()},
+            {
+                "x": x.tolist(),
+                "y": y.tolist(),
+                "xi": xi.tolist(),
+                "extrapolate": "none",
+                "value": None,
+            },
             {"yi": yi.tolist()},
         )
+
+    extrapolated = {
+        name: cases[name] for name in ("uniform", "nonuniform", "on_knots")
+    } | {
+        # one segment, so it's extrapolated from at both ends
+        "two_points": (
+            np.array([1.0, 3.0]),
+            np.array([2.0, -1.0]),
+            np.array([-4.0, 0.5, 1.0, 2.5, 3.0, 3.5, 9.0]),
+        ),
+        # every query point on one side of the data
+        "all_below": (
+            np.arange(5.0),
+            np.array([3.0, 1.0, 4.0, 1.0, 5.0]),
+            np.arange(-5.0, 0),
+        ),
+        "all_above": (
+            np.arange(5.0),
+            np.array([3.0, 1.0, 4.0, 1.0, 5.0]),
+            np.arange(5.0, 10),
+        ),
+        # far outside the data, where the end segment's slope dominates
+        "far": (nonuniform, rng.standard_normal(20), np.array([-1e6, -1e3, 1e3, 1e6])),
+        # two sensors on a Unix clock in seconds, one at 4 Hz and one at 250 Hz,
+        # whose time ranges don't quite line up
+        "sensors": (
+            1.7e9 + np.arange(40) / 4,
+            rng.standard_normal(40).cumsum(),
+            1.7e9 - 0.1 + np.arange(2500) / 250,
+        ),
+    }
+    for name, (x, y, xi) in extrapolated.items():
+        constant = -2.5
+        theirs = {
+            "linear": sc.interpolate.interp1d(x, y, fill_value="extrapolate")(xi),
+            "nearest": np.interp(xi, x, y),
+            "constant": sc.interpolate.interp1d(
+                x, y, bounds_error=False, fill_value=constant
+            )(xi),
+        }
+        for extrapolate, got in theirs.items():
+            value = constant if extrapolate == "constant" else None
+            exact = exact_interp1(x, y, xi, extrapolate, value)
+            scale = max(1.0, float(np.abs(exact).max()))
+            assert np.allclose(got, exact, rtol=0, atol=1e-12 * scale), (
+                name,
+                extrapolate,
+            )
+            write_vector(
+                "interp1",
+                f"{name}_{extrapolate}",
+                "exactly "
+                + {
+                    "linear": "scipy.interpolate.interp1d(x, y, fill_value='extrapolate')(xi)",
+                    "nearest": "numpy.interp(xi, x, y)",
+                    "constant": "scipy.interpolate.interp1d(x, y, bounds_error=False, "
+                    "fill_value=value)(xi)",
+                }[extrapolate],
+                {
+                    "x": x.tolist(),
+                    "y": y.tolist(),
+                    "xi": xi.tolist(),
+                    "extrapolate": extrapolate,
+                    "value": value,
+                },
+                {"yi": exact},
+            )
 
 
 def fill_linear(x: np.ndarray) -> np.ndarray:

@@ -49,6 +49,9 @@ type interp1Vector struct {
 		X  []float64 `json:"x"`
 		Y  []float64 `json:"y"`
 		XI []float64 `json:"xi"`
+		// Extrapolate is "none", "linear", "nearest" or "constant".
+		Extrapolate string   `json:"extrapolate"`
+		Value       *float64 `json:"value"` // the constant, or null for the others
 	} `json:"params"`
 	Output struct {
 		YI reference.Floats `json:"yi"` // NaN outside x's range
