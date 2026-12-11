@@ -11,7 +11,8 @@ import (
 // biased towards before when even n.
 // Near the ends the window holds only the samples inside x.
 // A window holding a NaN gives NaN, unless MovOmitNaN is given.
-// Each mean is summed with compensation, same as Mean, and takes the same time whatever n is.
+// Each mean is summed with compensation, so mixed size values retain accuracy.
+// In testing run time is invariant of length n.
 //
 //	y, err := dsp.MovMean([]float64{1, 2, 6, 4}, 3) // [1.5, 3, 4, 5]
 //
@@ -28,14 +29,56 @@ func MovMean(x []float64, n int, opts ...MovOption) (y []float64, err error) {
 	return moving[meanStat](x, n, opts)
 }
 
-// MovOption configures MovMean: MovOmitNaN
+// MovMax replaces each sample of x with the largest of the n samples centred on it,
+// or for an even n, one more before the centre than after.
+// Near the ends the window holds only the samples inside x.
+// A window holding a NaN gives NaN, unless MovOmitNaN is given.
+// In testing run time is invariant of length n.
+//
+//	y, err := dsp.MovMax([]float64{5, 1, 4, 2, 8}, 3) // [5, 5, 4, 8, 8]
+//
+// Units:
+//   - n is a number of samples
+//   - y is in x's unit
+//
+// Returns: ErrInvalidLength for an n below 1
+//
+// Equivalent to:
+//   - scipy.ndimage.maximum_filter1d(x, n), except at a NaN
+//   - matlab movmax(x, n, 'includenan'), or movmax(x, n) with MovOmitNaN
+func MovMax(x []float64, n int, opts ...MovOption) (y []float64, err error) {
+	return moving[maxStat](x, n, opts)
+}
+
+// MovMin replaces each sample of x with the smallest of the n samples centred on it,
+// or for an even n, one more before the centre than after.
+// Near the ends the window holds only the samples inside x.
+// A window holding a NaN gives NaN, unless MovOmitNaN is given.
+// In testing run time is invariant of length n.
+//
+//	y, err := dsp.MovMin([]float64{5, 1, 4, 2, 8}, 3) // [1, 1, 1, 2, 2]
+//
+// Units:
+//   - n is a number of samples
+//   - y is in x's unit
+//
+// Returns: ErrInvalidLength for an n below 1
+//
+// Equivalent to:
+//   - scipy.ndimage.minimum_filter1d(x, n), except at a NaN
+//   - matlab movmin(x, n, 'includenan'), or movmin(x, n) with MovOmitNaN
+func MovMin(x []float64, n int, opts ...MovOption) (y []float64, err error) {
+	return moving[minStat](x, n, opts)
+}
+
+// MovOption configures MovMean, MovMax, MovMin: MovOmitNaN
 type MovOption func(*movConfig)
 
 // MovOmitNaN leaves NaN out of each window, so a window gives NaN only if it holds nothing else.
 //
 // Equivalent to:
 //   - no scipy equivalent
-//   - matlab movmean 'omitnan'
+//   - matlab 'omitnan', default on movmax and movmin but not movmean
 func MovOmitNaN() MovOption {
 	return func(c *movConfig) { c.omitNaN = true }
 }
@@ -148,4 +191,58 @@ func (s meanStat) merge(other meanStat) meanStat {
 
 func (s meanStat) value() float64 {
 	return s.sum.Total() / float64(s.count)
+}
+
+// maxStat is the maximum of a window, NaN if it's empty or holds a NaN
+type maxStat struct {
+	largest float64
+	any     bool // whether it has any samples yet
+}
+
+func (s maxStat) add(v float64) maxStat {
+	if s.any {
+		v = max(v, s.largest)
+	}
+	return maxStat{largest: v, any: true}
+}
+
+func (s maxStat) merge(other maxStat) maxStat {
+	if !other.any {
+		return s
+	}
+	return s.add(other.largest)
+}
+
+func (s maxStat) value() float64 {
+	if !s.any {
+		return math.NaN()
+	}
+	return s.largest
+}
+
+// minStat is the minimum of a window, NaN if it's empty of holds a NaN
+type minStat struct {
+	smallest float64
+	any      bool // whether it has any samples yet
+}
+
+func (s minStat) add(v float64) minStat {
+	if s.any {
+		v = min(v, s.smallest)
+	}
+	return minStat{smallest: v, any: true}
+}
+
+func (s minStat) merge(other minStat) minStat {
+	if !other.any {
+		return s
+	}
+	return s.add(other.smallest)
+}
+
+func (s minStat) value() float64 {
+	if !s.any {
+		return math.NaN()
+	}
+	return s.smallest
 }
