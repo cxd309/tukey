@@ -87,9 +87,10 @@ func TrimMean(x []float64, proportion float64, opts ...TrimMeanOption) (m float6
 	if slices.ContainsFunc(x, math.IsNaN) {
 		return math.NaN(), nil
 	}
-	sorted := slices.Clone(x)
-	slices.Sort(sorted)
-	m = mean(sorted[cut : len(x)-cut])
+	ordered := slices.Clone(x)
+	floats.Select(ordered, cut)                  // the smallest to the left
+	floats.Select(ordered[cut:], len(x)-2*cut-1) // the largest to the right
+	m = mean(ordered[cut : len(x)-cut])
 	return
 }
 
@@ -141,7 +142,7 @@ func RMS(x []float64) (rms float64, err error) {
 // Percentile returns the value below which p percent of x falls, for p from 0 to 100,
 // interpolating between the sorted samples, by PercentileLinear unless PercentileHazen is given.
 // Any NaN in x gives NaN, as a missing sample leaves the percentile unknown.
-// It sorts a copy, so x keeps its order.
+// It reorders a copy, so x keeps its order.
 //
 //	median, err := dsp.Percentile(x, 50)
 //
@@ -170,9 +171,12 @@ func Percentile(x []float64, p float64, opts ...PercentileOption) (value float64
 	if slices.ContainsFunc(x, math.IsNaN) {
 		return math.NaN(), nil
 	}
-	sorted := slices.Clone(x)
-	slices.Sort(sorted)
-	value = interpolated(sorted, cfg.method.position(p/100, len(sorted)))
+	ordered := slices.Clone(x)
+	position := cfg.method.position(p/100, len(ordered))
+	below := int(position)
+	floats.Select(ordered, below)
+	floats.Select(ordered[below+1:], 0) // the next value up, to interpolate to
+	value = interpolated(ordered, position)
 	return
 }
 
