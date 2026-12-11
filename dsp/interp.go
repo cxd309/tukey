@@ -9,7 +9,8 @@ import (
 )
 
 // Interp1 returns y, sampled at the strictly increasing points x, linearly interpolated at each point of xi.
-// A point of xi outside [x[0], x[len(x)-1]], or a NaN one, gives NaN.
+// A point of xi outside [x[0], x[len(x)-1]] gives NaN, unless an Interp1Option says otherwise.
+// A NaN point of xi always gives NaN.
 // Next to an infinite y the line is that infinity, its limit.
 //
 //	yi, err := dsp.Interp1([]float64{0, 1, 2}, []float64{0, 10, 0}, []float64{0.5, 1.5}) // [5 5]
@@ -23,24 +24,66 @@ import (
 //   - ErrInvalidSamplePoints for an x that isn't strictly increasing, including one with a NaN.
 //
 // Equivalent to:
-//   - scipy.interpolate.interp1d(x, y, bounds_error=False)(xi), where numpy.interp repeats the end values outside x's range instead
+//   - scipy.interpolate.interp1d(x, y, bounds_error=False)(xi)
 //   - MATLAB interp1(x, y, xi)
-func Interp1(x, y, xi []float64) (yi []float64, err error) {
+func Interp1(x, y, xi []float64, opts ...Interp1Option) (yi []float64, err error) {
+	cfg := interp1Config{interpolator: linearInterp{}, extrapolator: constantInterp(math.NaN())}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	if len(x) != len(y) || len(x) < 2 {
-		return nil, fmt.Errorf("%w: x and y need the same length, at least 2, got %d and %d",
-			ErrInvalidLength, len(x), len(y))
+		return nil, fmt.Errorf("%w: x and y need the same length, at least 2, got %d and %d", ErrInvalidLength, len(x), len(y))
 	}
 	for i := 1; i < len(x); i++ {
 		if !(x[i] > x[i-1]) { // false for NaN too
-			return nil, fmt.Errorf("%w: x must be strictly increasing, x[%d] = %g and x[%d] = %g",
-				ErrInvalidSamplePoints, i-1, x[i-1], i, x[i])
+			return nil, fmt.Errorf("%w: x must be strictly increasing, x[%d] = %g and x[%d] = %g", ErrInvalidSamplePoints, i-1, x[i-1], i, x[i])
 		}
 	}
 	yi = make([]float64, len(xi))
 	for j, q := range xi {
-		yi[j] = interpolate(x, y, q)
+		switch {
+		case math.IsNaN(q):
+			yi[j] = math.NaN()
+		case q < x[0] || q > x[len(x)-1]:
+			yi[j] = cfg.extrapolator.extrapolate(x, y, q)
+		default:
+			yi[j] = cfg.interpolator.interpolate(x, y, q)
+		}
 	}
 	return
+}
+
+// Interp1Option configures Interp1: ExtrapolateLinear, ExtrapolateNearest or ExtrapolateConstant.
+type Interp1Option func(*interp1Config)
+
+// ExtrapolateLinear continues the line through the first two points of x below its range,
+// and through the last two above it.
+//
+// Equivalent to:
+//   - scipy.interpolate.interp1d's fill_value='extrapolate'
+//   - MATLAB interp1(x, y, xi, 'linear', 'extrap')
+func ExtrapolateLinear() Interp1Option {
+	return func(c *interp1Config) { c.extrapolator = linearInterp{} }
+}
+
+// ExtrapolateNearest holds the first value of y below x's range, and the last above it.
+//
+// Equivalent to:
+//   - numpy.interp(xi, x, y)
+//   - MATLAB griddedInterpolant(x, y, 'linear', 'nearest')
+func ExtrapolateNearest() Interp1Option {
+	return func(c *interp1Config) { c.extrapolator = nearestInterp{} }
+}
+
+// ExtrapolateConstant gives value everywhere outside x's range.
+//
+// Units: value is in y's unit
+//
+// Equivalent to:
+//   - scipy.interpolate.interp1d's bounds_error=False, fill_value=value
+//   - MATLAB interp1(x, y, xi, 'linear', value)
+func ExtrapolateConstant(value float64) Interp1Option {
+	return func(c *interp1Config) { c.extrapolator = constantInterp(value) }
 }
 
 // FillMissing returns x with each NaN replaced as fill says.
@@ -93,19 +136,62 @@ func FillConstant(value float64) (fill Fill) {
 	return
 }
 
-// interpolate is y at q:
-// y itself on a sample point, the line through the samples either side between them,
-// and NaN outside x's range or for a NaN q.
-func interpolate(x, y []float64, q float64) (v float64) {
-	i := sort.SearchFloat64s(x, q) // the first x[i] >= q, len(x) for NaN
-	switch {
-	case i < len(x) && x[i] == q:
+// interpolator is how Interp1 finds y at a q within x's range.
+type interpolator interface {
+	interpolate(x, y []float64, q float64) (v float64)
+}
+
+// extrapolator is how Interp1 finds y at a q outside x's range.
+type extrapolator interface {
+	extrapolate(x, y []float64, q float64) (v float64)
+}
+
+// interp1Config is Interp1's settings, built from Interp1Options.
+type interp1Config struct {
+	interpolator interpolator
+	extrapolator extrapolator
+}
+
+// linearInterp draws straight lines between the samples, and continues them beyond the ends.
+type linearInterp struct{}
+
+// interpolate is y itself on a sample point, and the line through the samples either side between them.
+func (linearInterp) interpolate(x, y []float64, q float64) (v float64) {
+	i := sort.SearchFloat64s(x, q) // the first x[i] >= q
+	if x[i] == q {
 		return y[i]
-	case i == 0 || i == len(x):
-		return math.NaN()
 	}
 	v = line(x[i-1], y[i-1], x[i], y[i], q)
 	return
+}
+
+// extrapolate is the line through the two samples at the end nearest q.
+func (linearInterp) extrapolate(x, y []float64, q float64) (v float64) {
+	i := 0 // the first of the two
+	if q > x[0] {
+		i = len(x) - 2
+	}
+	v = line(x[i], y[i], x[i+1], y[i+1], q)
+	return
+}
+
+// nearestInterp holds the end values.
+type nearestInterp struct{}
+
+// extrapolate is the y of the end nearest q.
+func (nearestInterp) extrapolate(x, y []float64, q float64) (v float64) {
+	if q < x[0] {
+		return y[0]
+	}
+	return y[len(y)-1]
+}
+
+// constantInterp is the same value everywhere.
+type constantInterp float64
+
+// extrapolate is the constant.
+func (c constantInterp) extrapolate(_, _ []float64, _ float64) (v float64) {
+	return float64(c)
 }
 
 // line is the value at q of the straight line through (x0, y0) and (x1, y1),
