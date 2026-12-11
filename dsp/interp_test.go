@@ -34,6 +34,69 @@ func TestInterp1OutsideIsNaN(t *testing.T) {
 	}
 }
 
+// Each step method takes a sample's value as it is, and on a sample point that sample's own.
+func TestInterp1Steps(t *testing.T) {
+	x, y := []float64{0, 2, 6}, []float64{10, 20, 30}
+	xi := []float64{0, 0.5, 1, 1.5, 2, 3.9, 4, 4.1, 6} // 1 and 4 are halfway
+	cases := []struct {
+		name   string
+		method Interp1Option
+		want   []float64
+	}{
+		{"previous", InterpolatePrevious(), []float64{10, 10, 10, 10, 20, 20, 20, 20, 30}},
+		{"next", InterpolateNext(), []float64{10, 20, 20, 20, 20, 30, 30, 30, 30}},
+		{"nearest", InterpolateNearest(), []float64{10, 10, 20, 20, 20, 20, 30, 30, 30}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			yi, err := Interp1(x, y, xi, c.method)
+			require.NoError(t, err)
+			assert.Equal(t, c.want, yi)
+
+			// the method doesn't apply outside x's range
+			outside, err := Interp1(x, y, []float64{-1, 7}, c.method)
+			require.NoError(t, err)
+			assertEqualNaN(t, []float64{nan, nan}, outside)
+		})
+	}
+}
+
+// A NaN or infinite sample reaches only the points that take its value.
+func TestInterp1StepsNextToNaNAndInfinity(t *testing.T) {
+	yi, err := Interp1([]float64{0, 1, 2}, []float64{nan, 1, math.Inf(1)}, []float64{0.4, 0.6, 1.4, 1.6},
+		InterpolateNearest())
+	require.NoError(t, err)
+	assertEqualNaN(t, []float64{nan, 1, 1, math.Inf(1)}, yi)
+}
+
+// Each kind of extrapolation changes only the points outside x's range, and a NaN point stays NaN.
+func TestInterp1Extrapolate(t *testing.T) {
+	inf := math.Inf(1)
+	x, y := []float64{0, 1, 3}, []float64{0, 10, 6}
+	xi := []float64{-inf, -1, 0, 0.5, 3, 4, inf, nan}
+	cases := []struct {
+		name string
+		opts []Interp1Option
+		want []float64
+	}{
+		{"default", nil, []float64{nan, nan, 0, 5, 6, nan, nan, nan}},
+		{"linear", []Interp1Option{ExtrapolateLinear()}, []float64{-inf, -10, 0, 5, 6, 4, -inf, nan}},
+		{"nearest", []Interp1Option{ExtrapolateNearest()}, []float64{0, 0, 0, 5, 6, 6, 6, nan}},
+		{"constant", []Interp1Option{ExtrapolateConstant(-2)}, []float64{-2, -2, 0, 5, 6, -2, -2, nan}},
+		{"last option wins", []Interp1Option{ExtrapolateLinear(), ExtrapolateConstant(-2)},
+			[]float64{-2, -2, 0, 5, 6, -2, -2, nan}},
+		{"with a step method", []Interp1Option{InterpolatePrevious(), ExtrapolateLinear()},
+			[]float64{-inf, -10, 0, 0, 6, 4, -inf, nan}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			yi, err := Interp1(x, y, xi, c.opts...)
+			require.NoError(t, err)
+			assertEqualNaN(t, c.want, yi)
+		})
+	}
+}
+
 func TestInterp1NoQueryPoints(t *testing.T) {
 	yi, err := Interp1([]float64{0, 1}, []float64{0, 1}, nil)
 	require.NoError(t, err)

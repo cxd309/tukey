@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/cxd309/tukey/dsp"
@@ -71,11 +72,46 @@ var (
 
 // interp1Outputs pairs dsp.Interp1's output with a vector's.
 func interp1Outputs(v interp1Vector) (outputs []Output, err error) {
-	yi, err := dsp.Interp1(v.Params.X, v.Params.Y, v.Params.XI)
+	opts, err := interp1Options(v)
+	if err != nil {
+		return nil, err
+	}
+	yi, err := dsp.Interp1(v.Params.X, v.Params.Y, v.Params.XI, opts...)
 	if err != nil {
 		return nil, err
 	}
 	outputs = []Output{{Name: "yi", Got: yi, Want: v.Output.YI}}
+	return
+}
+
+// interp1Options is the options a vector's params ask for.
+func interp1Options(v interp1Vector) (opts []dsp.Interp1Option, err error) {
+	switch v.Params.Method {
+	case "linear":
+		opts = append(opts, dsp.InterpolateLinear())
+	case "previous":
+		opts = append(opts, dsp.InterpolatePrevious())
+	case "next":
+		opts = append(opts, dsp.InterpolateNext())
+	case "nearest":
+		opts = append(opts, dsp.InterpolateNearest())
+	default:
+		return nil, fmt.Errorf("unknown method %q", v.Params.Method)
+	}
+	switch v.Params.Extrapolate {
+	case "none":
+	case "linear":
+		opts = append(opts, dsp.ExtrapolateLinear())
+	case "nearest":
+		opts = append(opts, dsp.ExtrapolateNearest())
+	case "constant":
+		if v.Params.Value == nil {
+			return nil, errors.New("extrapolate is constant, but value is null")
+		}
+		opts = append(opts, dsp.ExtrapolateConstant(*v.Params.Value))
+	default:
+		return nil, fmt.Errorf("unknown extrapolate %q", v.Params.Extrapolate)
+	}
 	return
 }
 
