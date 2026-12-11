@@ -53,8 +53,48 @@ func Interp1(x, y, xi []float64, opts ...Interp1Option) (yi []float64, err error
 	return
 }
 
-// Interp1Option configures Interp1: ExtrapolateLinear, ExtrapolateNearest or ExtrapolateConstant.
+// Interp1Option configures Interp1:
+// InterpolateLinear, InterpolatePrevious, InterpolateNext or InterpolateNearest within x's range,
+// and ExtrapolateLinear, ExtrapolateNearest or ExtrapolateConstant outside it.
 type Interp1Option func(*interp1Config)
+
+// InterpolateLinear draws a straight line between the samples either side.
+// It's the default.
+//
+// Equivalent to:
+//   - scipy.interpolate.interp1d's kind='linear', its default
+//   - matlab interp1(x, y, xi, 'linear'), its default
+func InterpolateLinear() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = linearInterp{} }
+}
+
+// InterpolatePrevious holds each sample's value until the next sample,
+// which suits a value that changes in steps, such as a gear a flag.
+//
+// Equivalnet to:
+//   - scipy.interpolate.interp1d's kind='previous'
+//   - matlab interp1(x, y, xi, 'previous')
+func InterpolatePrevious() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = previousInterp{} }
+}
+
+// InterpolateNext takes the value of the next sample
+//
+// Equivalent to:
+//   - scipy.interpolate.interp1d's kind='next'
+//   - matlab interp1(x, y, xi, 'next')
+func InterpolateNext() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = nextInterp{} }
+}
+
+// InterpolateNearest takes the value of nearest sample, the later one when halfway.
+//
+// Equivalent to:
+//   - scipy.interpolate.interp1d's kind='nearest-up', where 'nearest' takes the earlier sample when halfway
+//   - MATLAB interp1(x, y, xi, 'nearest')
+func InterpolateNearest() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = nearestInterp{} }
+}
 
 // ExtrapolateLinear continues the line through the first two points of x below its range,
 // and through the last two above it.
@@ -175,8 +215,38 @@ func (linearInterp) extrapolate(x, y []float64, q float64) (v float64) {
 	return
 }
 
-// nearestInterp holds the end values.
+// previousInterp holds each sample's value until the next
+type previousInterp struct{}
+
+// interpolate is the y of the last sample at or below q
+func (previousInterp) interpolate(x, y []float64, q float64) (v float64) {
+	i := sort.SearchFloat64s(x, q) // the first x[i] >= q
+	if x[i] > q {
+		i--
+	}
+	return y[i]
+}
+
+// nextInterp takes the next sample's value
+type nextInterp struct{}
+
+// interpolate is the y of the first sample at or after q
+func (nextInterp) interpolate(x, y []float64, q float64) (v float64) {
+	i := sort.SearchFloat64s(x, q) // the first x[i] >= q
+	return y[i]
+}
+
+// nearestInterp takes the nearest sample's value, which beyond the ends is the end's
 type nearestInterp struct{}
+
+// interpolate is the y of the sample nearest q, the later one when halfway
+func (nearestInterp) interpolate(x, y []float64, q float64) (v float64) {
+	i := sort.SearchFloat64s(x, q) // the first x[i] >=q
+	if x[i] > q && q-x[i-1] < x[i]-q {
+		i--
+	}
+	return y[i]
+}
 
 // extrapolate is the y of the end nearest q.
 func (nearestInterp) extrapolate(x, y []float64, q float64) (v float64) {
