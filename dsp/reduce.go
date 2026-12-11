@@ -49,6 +49,72 @@ func Mean(x []float64) (m float64, err error) {
 	return
 }
 
+// TrimMean returns the mean of x without its largest and smallest values,
+// so a few outliers don't pull it away from a typical value.
+// proportion is how much to cut from each end, so 0.1 keeps the middle 80%.
+// The number of values that cuts is rounded down, unless TrimMeanRound is given.
+// Any NaN in x gives NaN.
+//
+//	m, err := dsp.TrimMean([]float64{4, 100, 5, 6, -200}, 0.2) // 5, the mean of 4, 5, 6
+//
+// Units:
+//   - proportion is a decimal fraction, from 0 to 0.5
+//   - m is in x's unit
+//
+// Returns:
+//   - ErrSignalTooShort for an empty x
+//   - ErrInvalidParameter for a proportion outside 0 to 0.5,
+//     or one that cuts every value.
+//
+// Equivalent to:
+//   - scipy.stats.trim_mean(x, proportion)
+//   - matlab trimmean(x, 200·proportion), with TrimMeanRound, except that trimmean ignores NaN
+func TrimMean(x []float64, proportion float64, opts ...TrimMeanOption) (m float64, err error) {
+	var cfg trimMeanConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	switch {
+	case len(x) == 0:
+		return 0, fmt.Errorf("%w: TrimMean of an empty signal", ErrSignalTooShort)
+	case !(proportion >= 0 && proportion <= 0.5): // false for NaN too
+		return 0, fmt.Errorf("%w: proportion %g, must be between 0 and 0.5", ErrInvalidParameter, proportion)
+	}
+	cut := cfg.cut(proportion, len(x))
+	if 2*cut >= len(x) {
+		return 0, fmt.Errorf("%w: proportion %g cuts all %d values", ErrInvalidParameter, proportion, len(x))
+	}
+	if slices.ContainsFunc(x, math.IsNaN) {
+		return math.NaN(), nil
+	}
+	sorted := slices.Clone(x)
+	slices.Sort(sorted)
+	m = mean(sorted[cut : len(x)-cut])
+	return
+}
+
+// TrimMeanOption configures TrimMean: TrimMeanFloor or TrimMeanRound
+type TrimMeanOption func(*trimMeanConfig)
+
+// TrimMeanFloor rounds the number of values to cut from each end down.
+// It's the default.
+//
+// Equivalent to:
+//   - scipy.stats.trim_mean, which has no other
+//   - matlab trimmean's 'floor'
+func TrimMeanFloor() TrimMeanOption {
+	return func(c *trimMeanConfig) { c.round = false }
+}
+
+// TrimMeanRound rounds the number of values to cut from each end to the nearest, and down when halfway.
+//
+// Equivalent to:
+//   - scipy has no equivalent
+//   - matlab trimmean's 'round', its default
+func TrimMeanRound() TrimMeanOption {
+	return func(c *trimMeanConfig) { c.round = true }
+}
+
 // RMS returns the root mean square of x, √(mean(x²)), its squares summed with compensation.
 //
 //	rms, err := dsp.RMS(x)
@@ -151,6 +217,22 @@ const (
 // percentileConfig is Percentile's settings, built from PercentileOptions.
 type percentileConfig struct {
 	method percentileMethod
+}
+
+// trimMeanConfig is TrimMean's settings, built from TrimMeanOptions
+type trimMeanConfig struct {
+	round bool // round to the nearest, rather than down
+}
+
+// cut is how many of n values to cut from each end
+func (c trimMeanConfig) cut(proportion float64, n int) (cut int) {
+	exact := float64(proportion * float64(n)) // float64 stops it fusing with the -0.5
+	if c.round {
+		cut = int(math.Ceil(exact - 0.5))
+		return
+	}
+	cut = int(exact)
+	return
 }
 
 // position is where fraction q of the way through n sorted samples falls,

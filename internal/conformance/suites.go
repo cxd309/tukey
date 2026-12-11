@@ -61,6 +61,7 @@ var Suites = slices.Concat(
 		trapzSciPySuite,
 		cumTrapzSciPySuite,
 		percentileSciPySuite,
+		trimMeanSciPySuite,
 		convolveDirectSciPySuite,
 		convolveFFTSciPySuite,
 		correlateDirectSciPySuite,

@@ -223,3 +223,41 @@ func sumScale(x []float64, scaled bool) (scale float64) {
 	}
 	return
 }
+
+type trimMeanVector struct {
+	reference.Meta
+	Params struct {
+		X          reference.Floats `json:"x"` // may hold NaN
+		Proportion []float64        `json:"proportion"`
+		Rounding   string           `json:"rounding"`
+	} `json:"params"`
+	Output struct {
+		Means reference.Floats `json:"means"`
+	} `json:"output"`
+}
+
+// The trim_mean suite, measured on both architectures.
+// The vectors are the exact mean, rounded once, and match scipy.stats.trim_mean where they round down.
+// Measured: worst 2.2e-16.
+var trimMeanSciPySuite = newSuite("TrimMean", reference.SourceSciPy, "trim_mean", tolerance(1e-14), trimMeanOutputs)
+
+// trimMeanOutputs pairs dsp.TrimMean at each of a vector's proportions with its means.
+func trimMeanOutputs(v trimMeanVector) (outputs []Output, err error) {
+	var opts []dsp.TrimMeanOption
+	switch v.Params.Rounding {
+	case "floor":
+		opts = append(opts, dsp.TrimMeanFloor())
+	case "nearest":
+		opts = append(opts, dsp.TrimMeanRound())
+	default:
+		return nil, fmt.Errorf("unknown trim_mean rounding %q", v.Params.Rounding)
+	}
+	got := make([]float64, len(v.Params.Proportion))
+	for i, proportion := range v.Params.Proportion {
+		if got[i], err = dsp.TrimMean(v.Params.X, proportion, opts...); err != nil {
+			return nil, err
+		}
+	}
+	outputs = []Output{{Name: "means", Got: got, Want: v.Output.Means}}
+	return
+}

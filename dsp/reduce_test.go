@@ -99,6 +99,78 @@ func TestMeanRejectsEmpty(t *testing.T) {
 	}
 }
 
+func TestTrimMean(t *testing.T) {
+	// powers of two, so cutting a different number gives a different mean
+	ten := []float64{8, 1, 512, 32, 2, 128, 4, 256, 16, 64}
+	const none, one, two, three = 102.3, 63.75, 42, 30 // the mean with that many cut from each end
+	cases := []struct {
+		name         string
+		x            []float64
+		proportion   float64
+		floor, round float64
+	}{
+		{"nothing cut", ten, 0, none, none},
+		// 0.05 of 10 is exactly halfway once rounded, but a hair above if fused with the rounding's -0.5
+		{"halfway from 0", ten, 0.05, none, none},
+		{"above halfway", ten, 0.06, none, one},
+		{"whole number", ten, 0.1, one, one},
+		{"halfway from 1", ten, 0.15, one, one},
+		{"above halfway from 1", ten, 0.16, one, two},
+		{"below halfway from 2", ten, 0.24, two, two},
+		{"above halfway from 2", ten, 0.26, two, three},
+		{"one sample", []float64{7}, 0.4, 7, 7},
+		{"half of an odd number is the median", []float64{100, 3, -50, 4, 1}, 0.5, 3, 3},
+		{"infinite outliers cut", []float64{math.Inf(1), 1, 3, math.Inf(-1)}, 0.25, 2, 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m, err := TrimMean(c.x, c.proportion, TrimMeanFloor())
+			require.NoError(t, err)
+			assert.Equal(t, c.floor, m, "floor")
+
+			m, err = TrimMean(c.x, c.proportion, TrimMeanRound())
+			require.NoError(t, err)
+			assert.Equal(t, c.round, m, "round")
+
+			m, err = TrimMean(c.x, c.proportion)
+			require.NoError(t, err)
+			assert.Equal(t, c.floor, m, "floor is the default")
+		})
+	}
+}
+
+// Any NaN gives NaN, even where sorting would put it among the values cut.
+// MATLAB's trimmean ignores NaN instead.
+func TestTrimMeanOfNaNIsNaN(t *testing.T) {
+	m, err := TrimMean([]float64{1, nan, 3, 2}, 0.25)
+	require.NoError(t, err)
+	assert.True(t, math.IsNaN(m))
+}
+
+func TestTrimMeanRejectsInvalidInput(t *testing.T) {
+	for _, x := range [][]float64{nil, {}} {
+		_, err := TrimMean(x, 0.1)
+		assert.ErrorIs(t, err, ErrSignalTooShort)
+	}
+	for _, proportion := range []float64{-0.1, 0.51, 1, nan, math.Inf(1)} {
+		_, err := TrimMean([]float64{1, 2, 3}, proportion)
+		assert.ErrorIs(t, err, ErrInvalidParameter, "proportion %g", proportion)
+	}
+	// cutting every value
+	_, err := TrimMean([]float64{1, 2}, 0.5)
+	assert.ErrorIs(t, err, ErrInvalidParameter)
+	_, err = TrimMean([]float64{1, 2}, 0.4, TrimMeanRound())
+	assert.ErrorIs(t, err, ErrInvalidParameter)
+}
+
+func TestTrimMeanDoesNotModifyInput(t *testing.T) {
+	x := noise(20, 1)
+	before := slices.Clone(x)
+	_, err := TrimMean(x, 0.1)
+	require.NoError(t, err)
+	assert.Equal(t, before, x)
+}
+
 func TestRMS(t *testing.T) {
 	cases := []struct {
 		name string
