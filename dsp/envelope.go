@@ -6,7 +6,6 @@ import (
 	"math/cmplx"
 
 	"github.com/cxd309/tukey/fft"
-	"github.com/cxd309/tukey/internal/floats"
 )
 
 // Hilbert returns the analytic signal of x, x + i·H(x),
@@ -129,18 +128,19 @@ func analyticEnvelope(x []float64) (env []float64) {
 }
 
 // movingRMS is the RMS of x over a window of n samples around each one,
-// (n-1)/2 before and n/2 after, shrinking where it passes either end of x.
-// Each window's squares are summed with compensation, so one large square doesn't lose the low bits of small ones.
+// (n-1)/2 before and n/2 after, sharking where it passes either end of x.
+// It's the square root of the moving mean of x's squares
 func movingRMS(x []float64, n int) (rms []float64) {
+	squares := make([]float64, len(x))
+	for i, v := range x {
+		squares[i] = v * v
+	}
 	before, after := (n-1)/2, n/2
+	window := slidingWindow[meanStat]{x: squares}
 	rms = make([]float64, len(x))
 	for k := range x {
-		lo, hi := max(0, k-before), min(len(x), k+after+1)
-		var sum floats.Sum
-		for _, v := range x[lo:hi] {
-			sum.Add(v * v)
-		}
-		rms[k] = math.Sqrt(sum.Total() / float64(hi-lo))
+		window.slide(max(0, k-before), min(len(x), k+after+1))
+		rms[k] = math.Sqrt(window.value())
 	}
 	return
 }
