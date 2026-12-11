@@ -16,6 +16,7 @@
       3.5,
       9.0
     ],
+    "method": "linear",
     "extrapolate": "linear",
     "value": null
   }, "output": {"yi": [9.5, 2.75, 2, -0.25, -1, -1.75, -10]}}

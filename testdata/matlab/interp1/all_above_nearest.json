@@ -20,6 +20,7 @@
       8.0,
       9.0
     ],
+    "method": "linear",
     "extrapolate": "nearest",
     "value": null
   }, "output": {"yi": [5, 5, 5, 5, 5]}}

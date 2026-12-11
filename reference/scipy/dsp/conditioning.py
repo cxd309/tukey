@@ -53,7 +53,110 @@ def exact_interp1(
     return yi
 
 
+def exact_step(
+    x: np.ndarray, y: np.ndarray, xi: np.ndarray, method: str
+) -> list[float]:
+    """the y of the previous, next or nearest sample, the later one when halfway,
+    found in rational arithmetic, and NaN outside x's range"""
+    yi = []
+    for q in xi:
+        if not x[0] <= q <= x[-1]:
+            yi.append(NAN)
+            continue
+        k = int(np.searchsorted(x, q, side="right")) - 1  # the last x[k] <= q
+        if x[k] != q and (
+            method == "next"
+            or method == "nearest"
+            and 2 * Fraction(float(q))
+            >= Fraction(float(x[k])) + Fraction(float(x[k + 1]))
+        ):
+            k += 1
+        yi.append(float(y[k]))
+    return yi
+
+
 def generate_interp1() -> None:
+    """linear and step interpolation"""
+    generate_interp1_linear()
+    generate_interp1_steps()
+
+
+def generate_interp1_steps() -> None:
+    """the previous, next and nearest samples, as scipy.interpolate.interp1d gives
+    with kind="previous", "next" and "nearest-up", NaN outside the data range, then
+    with each choice outside it, which SciPy can't combine with them"""
+    rng = np.random.default_rng(seed=3)
+    nonuniform = np.sort(rng.uniform(0, 10, 20))
+    two_points = (
+        np.array([1.0, 3.0]),
+        np.array([2.0, -1.0]),
+        np.array([-4.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 9.0]),
+    )
+    cases = {
+        "uniform": (np.arange(10.0), np.sin(np.arange(10.0)), np.linspace(-1, 10, 45)),
+        "nonuniform": (
+            nonuniform,
+            rng.standard_normal(20),
+            np.sort(rng.uniform(-1, 11, 50)),
+        ),
+        "on_knots": (np.arange(10.0), np.arange(10.0) ** 2, np.arange(10.0)),
+        # exactly halfway, between samples of both signs and at both parities,
+        # to tell rounding up from rounding to even or away from zero
+        "halfway": (
+            np.arange(-4.0, 5.0),
+            np.arange(9.0) ** 2,
+            np.arange(-3.5, 4.0),
+        ),
+        "two_points": two_points,
+        # a flag logged at 4 Hz, read at 250 Hz on a Unix clock in seconds
+        "flag": (
+            1.7e9 + np.arange(40) / 4,
+            rng.integers(0, 4, 40).astype(float),
+            1.7e9 - 0.1 + np.arange(2500) / 250,
+        ),
+    }
+    kinds = {"previous": "previous", "next": "next", "nearest": "nearest-up"}
+    for method, kind in kinds.items():
+        for name, (x, y, xi) in cases.items():
+            got = sc.interpolate.interp1d(x, y, kind=kind, bounds_error=False)(xi)
+            exact = exact_step(x, y, xi, method)
+            assert np.array_equal(got, exact, equal_nan=True), (name, method)
+            write_vector(
+                "interp1",
+                f"{method}_{name}",
+                f"scipy.interpolate.interp1d(x, y, kind={kind!r}, bounds_error=False)(xi)",
+                {
+                    "x": x.tolist(),
+                    "y": y.tolist(),
+                    "xi": xi.tolist(),
+                    "method": method,
+                    "extrapolate": "none",
+                    "value": None,
+                },
+                {"yi": exact},
+            )
+        x, y, xi = two_points
+        for extrapolate in ("linear", "nearest", "constant"):
+            value = -2.5 if extrapolate == "constant" else None
+            inside = np.array(exact_step(x, y, xi, method))
+            outside = np.array(exact_interp1(x, y, xi, extrapolate, value))
+            write_vector(
+                "interp1",
+                f"{method}_two_points_{extrapolate}",
+                f"exactly the {method} sample, {extrapolate} outside x's range",
+                {
+                    "x": x.tolist(),
+                    "y": y.tolist(),
+                    "xi": xi.tolist(),
+                    "method": method,
+                    "extrapolate": extrapolate,
+                    "value": value,
+                },
+                {"yi": np.where(np.isnan(inside), outside, inside).tolist()},
+            )
+
+
+def generate_interp1_linear() -> None:
     """linear interpolation, with each choice outside the data range: NaN, as
     scipy.interpolate.interp1d with bounds_error=False and MATLAB's interp1 give,
     or exactly extrapolated from the end segments, held at the end values, or set
@@ -86,6 +189,7 @@ def generate_interp1() -> None:
                 "x": x.tolist(),
                 "y": y.tolist(),
                 "xi": xi.tolist(),
+                "method": "linear",
                 "extrapolate": "none",
                 "value": None,
             },
@@ -153,6 +257,7 @@ def generate_interp1() -> None:
                     "x": x.tolist(),
                     "y": y.tolist(),
                     "xi": xi.tolist(),
+                    "method": "linear",
                     "extrapolate": extrapolate,
                     "value": value,
                 },

@@ -76,6 +76,7 @@
       9.75,
       10.0
     ],
+    "method": "linear",
     "extrapolate": "nearest",
     "value": null
   },

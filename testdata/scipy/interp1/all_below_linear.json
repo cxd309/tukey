@@ -26,6 +26,7 @@
       -2.0,
       -1.0
     ],
+    "method": "linear",
     "extrapolate": "linear",
     "value": null
   },

@@ -2591,6 +2591,7 @@
       1700000009.8920002,
       1700000009.8960001
     ],
+    "method": "linear",
     "extrapolate": "nearest",
     "value": null
   },

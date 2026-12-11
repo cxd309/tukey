@@ -49,6 +49,8 @@ type interp1Vector struct {
 		X  []float64 `json:"x"`
 		Y  []float64 `json:"y"`
 		XI []float64 `json:"xi"`
+		// Method is "linear", "previous", "next" or "nearest".
+		Method string `json:"method"`
 		// Extrapolate is "none", "linear", "nearest" or "constant".
 		Extrapolate string   `json:"extrapolate"`
 		Value       *float64 `json:"value"` // the constant, or null for the others

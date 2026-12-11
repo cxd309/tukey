@@ -101,6 +101,7 @@
       10.577141706504257,
       10.684145236462676
     ],
+    "method": "linear",
     "extrapolate": "linear",
     "value": null
   },

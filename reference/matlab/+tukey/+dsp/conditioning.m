@@ -13,24 +13,32 @@ function [output, description] = detrendVector(params)
 end
 
 function [output, description] = interp1Vector(params)
-    % linear by default, NaN outside the range of x. interp1 has no linear
-    % interpolation that holds the end values, so that's griddedInterpolant's
+    % interp1 only extrapolates by the method it interpolates by, so
+    % griddedInterpolant does the mixtures, and has the same methods
+    [x, y, xi] = deal(params.x, params.y, params.xi);
+    method = string(params.method);
     switch params.extrapolate
-        case "linear"
-            yi = interp1(params.x, params.y, params.xi, "linear", "extrap");
-            description = "interp1(x, y, xi, ""linear"", ""extrap"")";
-        case "nearest"
-            f = griddedInterpolant(params.x, params.y, "linear", "nearest");
-            yi = f(params.xi);
-            description = "griddedInterpolant(x, y, ""linear"", ""nearest"")";
+        case {"linear", "nearest"}
+            if method == "linear" && params.extrapolate == "linear"
+                yi = interp1(x, y, xi, "linear", "extrap");
+                description = "interp1(x, y, xi, ""linear"", ""extrap"")";
+            else
+                f = griddedInterpolant(x, y, method, params.extrapolate);
+                yi = f(xi);
+                format = "griddedInterpolant(x, y, ""%s"", ""%s"")";
+                description = sprintf(format, method, params.extrapolate);
+            end
         case "constant"
-            yi = interp1(params.x, params.y, params.xi, "linear", ...
-                         params.value);
-            description = sprintf("interp1(x, y, xi, ""linear"", %g)", ...
-                                  params.value);
+            yi = interp1(x, y, xi, method, params.value);
+            description = sprintf("interp1(x, y, xi, ""%s"", %g)", ...
+                                  method, params.value);
         otherwise
-            yi = interp1(params.x, params.y, params.xi);
+            % NaN outside the range of x
+            yi = interp1(x, y, xi, method);
             description = "interp1(x, y, xi)";
+            if method ~= "linear"
+                description = sprintf("interp1(x, y, xi, ""%s"")", method);
+            end
     end
     output = struct("yi", encode.vec(yi));
 end
