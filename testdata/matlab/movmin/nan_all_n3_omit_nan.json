@@ -1,0 +1,9 @@
+{"description": "movmin(x, 3, \"omitnan\")", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "x": [
+      null,
+      null,
+      null
+    ],
+    "n": 3,
+    "omit_nan": true
+  }, "output": {"y": [null, null, null]}}

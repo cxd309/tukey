@@ -34,7 +34,7 @@ from dsp.filtering import (
     generate_sosfiltfilt_by_section,
 )
 from dsp.freqz import generate_freqz, generate_group_delay
-from dsp.moving import generate_movmean
+from dsp.moving import generate_movmax, generate_movmean, generate_movmin
 from dsp.peaks import (
     generate_find_peaks,
     generate_peak_prominences,
@@ -117,6 +117,8 @@ GENERATORS = [
     generate_medfilt,
     generate_savgol_filter,
     generate_movmean,
+    generate_movmax,
+    generate_movmin,
     generate_upfirdn,
     generate_resample_poly,
     generate_decimate,

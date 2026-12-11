@@ -1,17 +1,21 @@
 """
-Moving-window reductions: the mean
+Moving-window reductions: the mean, maximum and minimum
 
 Each output is computed over the n samples centred on it, or for an even n, one
 more before the centre than after, as scipy.ndimage and MATLAB. Near the ends
-the window keeps only the samples inside x, as MATLAB's movmean, where
+the window keeps only the samples inside x, as MATLAB's movmean, movmax and movmin, where
 scipy.ndimage extends x instead, so scipy is asserted to agree away from the ends.
 
 A window holding a NaN gives NaN, or with omit_nan leaves it out, and gives NaN
-only if it holds nothing else, as MATLAB's 'includenan' and 'omitnan'.
+only if it holds nothing else, as MATLAB's 'includenan' and 'omitnan'. They're
+its default for movmean, and for movmax and movmin, respectively.
 
-The mean is computed exactly, from sums of Fractions, and rounded once.
+The mean is computed exactly, from sums of Fractions, and rounded once. The
+maximum and minimum are samples of x, so they're exact.
 """
 
+import math
+from collections.abc import Callable
 from fractions import Fraction
 from itertools import accumulate
 from typing import Final
@@ -52,6 +56,21 @@ def movmean(x: np.ndarray, n: int, omit_nan: bool) -> list[float]:
     return y
 
 
+def movextreme(
+    x: np.ndarray, n: int, omit_nan: bool, extreme: Callable[[list[float]], float]
+) -> list[float]:
+    """the moving maximum or minimum of x, as extreme is max or min"""
+    y = []
+    for i in range(len(x)):
+        start, end = window(i, n, len(x))
+        known = [v for v in x[start:end].tolist() if not math.isnan(v)]
+        if not known or (len(known) < end - start and not omit_nan):
+            y.append(NAN)
+            continue
+        y.append(extreme(known))
+    return y
+
+
 def signals() -> list[tuple[str, np.ndarray, int]]:
     """the name, x and n of each case"""
     rng = np.random.default_rng(seed=40)
@@ -85,22 +104,56 @@ def signals() -> list[tuple[str, np.ndarray, int]]:
     return cases
 
 
-def generate_movmean() -> None:
-    """the moving mean, with NaN included and omitted"""
+def write_moving(
+    category: str,
+    statistic: str,
+    moving: Callable[[np.ndarray, int, bool], list[float]],
+    scipy_filter: Callable[[np.ndarray, int], np.ndarray],
+    relative: float,
+) -> None:
+    """every case of a moving statistic, with NaN included and omitted, checked
+    against SciPy away from the ends, to within relative of x's largest value"""
     for name, x, n in signals():
         has_nan = bool(np.isnan(x).any())
         for omit_nan in (False, True) if has_nan else (False,):
-            y = movmean(x, n, omit_nan)
+            y = moving(x, n, omit_nan)
             inside = slice(n // 2, len(x) - (n - 1) // 2)
             if not has_nan and n <= len(x):
-                scipy = sc.ndimage.uniform_filter1d(x, n)[inside]
-                tolerance = 1e-12 * np.abs(x).max()
+                scipy = scipy_filter(x, n)[inside]
+                tolerance = relative * np.abs(x).max()
                 assert np.allclose(scipy, y[inside], rtol=0, atol=tolerance), (name, n)
             write_vector(
-                "movmean",
+                category,
                 f"{name}_n{n}" + ("_omit_nan" if omit_nan else ""),
-                f"the exact moving mean, n = {n}"
+                f"the exact moving {statistic}, n = {n}"
                 + (", leaving out NaN" if omit_nan else ""),
                 {"x": x.tolist(), "n": n, "omit_nan": omit_nan},
                 {"y": y},
             )
+
+
+def generate_movmean() -> None:
+    """the moving mean"""
+    write_moving("movmean", "mean", movmean, sc.ndimage.uniform_filter1d, 1e-12)
+
+
+def generate_movmax() -> None:
+    """the moving maximum"""
+    write_moving(
+        "movmax",
+        "maximum",
+        lambda x, n, omit_nan: movextreme(x, n, omit_nan, max),
+        sc.ndimage.maximum_filter1d,
+        0,
+    )
+
+
+def generate_movmin() -> None:
+    """the moving minimum"""
+    write_moving(
+        "movmin",
+        "minimum",
+        lambda x, n, omit_nan: movextreme(x, n, omit_nan, min),
+        sc.ndimage.minimum_filter1d,
+        0,
+    )
