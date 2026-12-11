@@ -36,6 +36,36 @@ func TestSum(t *testing.T) {
 	}
 }
 
+// Adding one Sum to another keeps the low bits both have lost.
+func TestSumAddSum(t *testing.T) {
+	cases := []struct {
+		name        string
+		left, right []float64
+		want        float64
+	}{
+		{"both empty", nil, nil, 0},
+		{"empty right", []float64{1, 2}, nil, 3},
+		{"empty left", nil, []float64{1, 2}, 3},
+		// each side loses a 1 against 1e100, and a plain sum of the two totals gives 0
+		{"small lost against large", []float64{1, 1e100}, []float64{1, -1e100}, 2},
+		{"infinite right", []float64{1}, []float64{math.Inf(1), 2}, math.Inf(1)},
+		{"infinite left", []float64{math.Inf(-1), 2}, []float64{1}, math.Inf(-1)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var left, right Sum
+			for _, v := range c.left {
+				left.Add(v)
+			}
+			for _, v := range c.right {
+				right.Add(v)
+			}
+			left.AddSum(right)
+			assert.Equal(t, c.want, left.Total())
+		})
+	}
+}
+
 // Dot is as if summed exactly and rounded once, where a plain sum loses the small term to the large ones,
 // and it sums an infinite product as it is.
 func TestDot(t *testing.T) {
