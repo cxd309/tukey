@@ -155,6 +155,7 @@ var Suites = slices.Concat(
 		trapzMATLABSuite,
 		cumTrapzMATLABSuite,
 		percentileMATLABSuite,
+		trimMeanMATLABSuite,
 		convolveDirectMATLABSuite,
 		convolveFFTMATLABSuite,
 		correlateDirectMATLABSuite,

@@ -62,7 +62,7 @@ type interp1Vector struct {
 }
 
 // The interp1 suites.
-// Measured: worst 1 ULP, 1.3e-16 against SciPy and 2.2e-16 against MATLAB,
+// Measured: worst 1 ULP, 2.1e-16 against SciPy or the exact answer and 2.2e-16 against MATLAB,
 // with NaN outside x's range in the same places as both.
 // Tolerance: about 10 times the worst.
 var (

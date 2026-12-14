@@ -236,10 +236,17 @@ type trimMeanVector struct {
 	} `json:"output"`
 }
 
-// The trim_mean suite, measured on both architectures.
-// The vectors are the exact mean, rounded once, and match scipy.stats.trim_mean where they round down.
-// Measured: worst 2.2e-16.
-var trimMeanSciPySuite = newSuite("TrimMean", reference.SourceSciPy, "trim_mean", tolerance(1e-14), trimMeanOutputs)
+// The trim_mean suites, measured on both architectures.
+// The SciPy side is the exact mean, rounded once, and matches scipy.stats.trim_mean where it rounds down.
+// Measured: worst 2.2e-16 against it, so the tolerance stays at 1e-14,
+// and 8.4e-15 against MATLAB, on noise, whose values nearly cancel, as MATLAB sums plainly.
+// Tolerance: about 10 times the worst.
+// MATLAB's trimmean ignores NaN where tukey and SciPy give NaN, so the NaN cases aren't compared against MATLAB.
+var (
+	trimMeanSciPySuite  = newSuite("TrimMean", reference.SourceSciPy, "trim_mean", tolerance(1e-14), trimMeanOutputs)
+	trimMeanMATLABSuite = newSuiteOf("TrimMean", reference.SourceMATLAB, "trim_mean", tolerance(1e-13), trimMeanOutputs,
+		func(file string) bool { return !strings.HasPrefix(file, "nan_") })
+)
 
 // trimMeanOutputs pairs dsp.TrimMean at each of a vector's proportions with its means.
 func trimMeanOutputs(v trimMeanVector) (outputs []Output, err error) {
