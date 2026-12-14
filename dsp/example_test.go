@@ -58,6 +58,44 @@ func ExampleFiltFilt() {
 	// FiltFilt peak at sample 50
 }
 
+func ExampleBilinear() {
+	// the Wk frequency weighting of ISO 2631-1, for ride comfort, at 250 Hz
+	const fs = 250.0
+	w1, w2, w3 := 2*math.Pi*0.4, 2*math.Pi*100.0, 2*math.Pi*12.5
+	w5, w6 := 2*math.Pi*2.37, 2*math.Pi*3.35
+	sections := []struct{ b, a []float64 }{
+		{[]float64{1, 0, 0}, []float64{1, math.Sqrt2 * w1, w1 * w1}},         // highpass
+		{[]float64{w2 * w2}, []float64{1, math.Sqrt2 * w2, w2 * w2}},         // lowpass
+		{[]float64{w3, w3 * w3}, []float64{1, w3 / 0.63, w3 * w3}},           // acceleration to velocity
+		{[]float64{1, w5 / 0.91, w5 * w5}, []float64{1, w6 / 0.91, w6 * w6}}, // upward step
+	}
+
+	sos := make(dsp.SOS, len(sections))
+	for i, section := range sections {
+		b, a, err := dsp.Bilinear(section.b, section.a, fs)
+		if err != nil {
+			log.Fatal(err)
+		}
+		copy(sos[i][:3], b)
+		copy(sos[i][3:], a)
+	}
+
+	// filter a signal with dsp.SOSFilter(sos, x), or check the weighting's gain, here every 1 Hz
+	_, h, err := dsp.SOSFreqz(sos, 125)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// the analog filter's is 0.769 at 16 Hz, and the difference is the transform's squeeze, smaller at a higher fs
+	for _, f := range []int{1, 4, 8, 16} {
+		fmt.Printf("%d Hz: %.3f\n", f, cmplx.Abs(h[f]))
+	}
+	// Output:
+	// 1 Hz: 0.482
+	// 4 Hz: 0.968
+	// 8 Hz: 1.036
+	// 16 Hz: 0.761
+}
+
 func ExampleHzToNyquist() {
 	// a 4th-order lowpass at 100 Hz, for a signal sampled at 1 kHz
 	const fs = 1000.0
