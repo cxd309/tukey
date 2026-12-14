@@ -71,10 +71,7 @@ func PeakProminences(x []float64, peaks []int) (prominences []PeakProminence, er
 	if err = checkPeaks(x, peaks); err != nil {
 		return
 	}
-	prominences = make([]PeakProminence, len(peaks))
-	for k, p := range peaks {
-		prominences[k] = peakProminence(x, p)
-	}
+	prominences = peakProminences(x, peaks)
 	return
 }
 
@@ -102,9 +99,10 @@ func PeakWidths(x []float64, peaks []int, relHeight float64) (widths []PeakWidth
 	if err = checkPeaks(x, peaks); err != nil {
 		return
 	}
+	prominences := peakProminences(x, peaks)
 	widths = make([]PeakWidth, len(peaks))
 	for k, p := range peaks {
-		widths[k] = peakWidth(x, p, relHeight, peakProminence(x, p))
+		widths[k] = peakWidth(x, p, relHeight, prominences[k])
 	}
 	return
 }
@@ -401,40 +399,104 @@ func byShape(x []float64, indices []int, cfg peakConfig) (kept []int) {
 	if !byProminence && !byWidth {
 		return indices
 	}
-	kept = slices.DeleteFunc(indices, func(i int) bool {
-		prominence := peakProminence(x, i)
+	prominences := peakProminences(x, indices)
+	for k, i := range indices {
+		prominence := prominences[k]
 		if !(prominence.Prominence >= cfg.minProminence) { // NaN fails too
-			return true
+			continue
 		}
-		return byWidth && !(peakWidth(x, i, 0.5, prominence).Width >= cfg.minWidth)
-	})
+		if byWidth && !(peakWidth(x, i, 0.5, prominence).Width >= cfg.minWidth) {
+			continue
+		}
+		kept = append(kept, i)
+	}
 	return
 }
 
-// peakProminence walks out from peak each way until x rises above it,
-// and measures from the higher of the lowest points found.
+// peakProminences is each of peaks' prominence, from the lowest point on each side of it,
+// found by walking out from the peak until x rises above it.
 // A NaN met on the way leaves the prominence unknown, so NaN.
-func peakProminence(x []float64, peak int) (p PeakProminence) {
-	height := x[peak]
-	leftMin, rightMin := height, height
-	p.LeftBase, p.RightBase = peak, peak
-	i := peak
-	for ; i >= 0 && x[i] <= height; i-- {
-		if x[i] < leftMin {
-			leftMin, p.LeftBase = x[i], i
+// Rather than walk out from each peak, which can cross the whole of x every time,
+// it goes through x once in each direction, keeping what any later walk would find.
+func peakProminences(x []float64, peaks []int) (prominences []PeakProminence) {
+	order := make([]int, len(peaks)) // positions in peaks, in the order they come along x
+	for k := range order {
+		order[k] = k
+	}
+	slices.SortFunc(order, func(a, b int) int { return cmp.Compare(peaks[a], peaks[b]) })
+
+	left, right := make([]lowPoint, len(peaks)), make([]lowPoint, len(peaks))
+	var walk walkBack
+	k := 0
+	for i, v := range x {
+		walk.add(v, i)
+		for ; k < len(order) && peaks[order[k]] == i; k++ {
+			left[order[k]] = walk.lowest()
 		}
 	}
-	metNaN := i >= 0 && math.IsNaN(x[i])
-	for i = peak; i < len(x) && x[i] <= height; i++ {
-		if x[i] < rightMin {
-			rightMin, p.RightBase = x[i], i
+	walk = walkBack{}
+	k = len(order) - 1
+	for i := len(x) - 1; i >= 0; i-- {
+		walk.add(x[i], i)
+		for ; k >= 0 && peaks[order[k]] == i; k-- {
+			right[order[k]] = walk.lowest()
 		}
 	}
-	metNaN = metNaN || i < len(x) && math.IsNaN(x[i])
-	p.Prominence = height - max(leftMin, rightMin)
-	if metNaN {
-		p.Prominence = math.NaN()
+
+	prominences = make([]PeakProminence, len(peaks))
+	for k, peak := range peaks {
+		prominences[k] = PeakProminence{
+			Prominence: x[peak] - max(left[k].value, right[k].value),
+			LeftBase:   left[k].index,
+			RightBase:  right[k].index,
+		}
+		if left[k].metNaN || right[k].metNaN {
+			prominences[k].Prominence = math.NaN()
+		}
 	}
+	return
+}
+
+// lowPoint is the lowest point a walk out from a peak finds before x rises above the peak.
+type lowPoint struct {
+	value  float64
+	index  int
+	metNaN bool // whether the walk met a NaN before x rose above the peak
+}
+
+// walkBack is what a walk back from the latest sample would find, for any sample so far.
+// It's a stack of the samples that could still stop a walk from a later one,
+// each with the lowest point between it and the sample below it.
+// A sample stops a walk if it's higher, or NaN, so each is lower than the one below it, or a NaN.
+// One that isn't is never in the way, so it's taken off and its lowest point kept with the new sample.
+type walkBack struct {
+	stack []ridge
+}
+
+// ridge is a sample in walkBack's stack, and the lowest point between it and the one below.
+type ridge struct {
+	height float64
+	low    lowPoint
+}
+
+// add puts x[i] = v on the stack.
+func (w *walkBack) add(v float64, i int) {
+	next := ridge{height: v, low: lowPoint{value: v, index: i}}
+	for len(w.stack) > 0 && w.stack[len(w.stack)-1].height <= v { // false for NaN, which stops every walk
+		top := w.stack[len(w.stack)-1]
+		if top.low.value < next.low.value { // a tie keeps the lowest point nearer the new sample
+			next.low = top.low
+		}
+		w.stack = w.stack[:len(w.stack)-1]
+	}
+	w.stack = append(w.stack, next)
+}
+
+// lowest is what a walk back from the latest sample finds.
+// The walk crosses the top ridge's ground, and stops at the one below, which is higher or NaN.
+func (w *walkBack) lowest() (low lowPoint) {
+	low = w.stack[len(w.stack)-1].low
+	low.metNaN = len(w.stack) > 1 && math.IsNaN(w.stack[len(w.stack)-2].height)
 	return
 }
 

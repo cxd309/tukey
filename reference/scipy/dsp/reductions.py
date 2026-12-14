@@ -1,6 +1,6 @@
 """
 Reductions: sum and mean, differences and gradients, running sums and
-trapezoidal integrals, and percentiles
+trapezoidal integrals, percentiles and trimmed means
 
 tukey sums with compensation, so the sums here are exact (math.fsum, and
 Shewchuk's partials for running sums) rather than NumPy's: each generator
@@ -10,6 +10,7 @@ definition, and writes the exact value as the reference.
 
 import math
 from collections.abc import Callable
+from fractions import Fraction
 from typing import Final
 
 import numpy as np
@@ -221,4 +222,56 @@ def generate_percentile() -> None:
                 f"numpy.percentile(x, p, method={method!r})",
                 {"x": x.tolist(), "p": [float(p) for p in ps], "method": method},
                 {"values": values.tolist()},
+            )
+
+
+def trim_mean(x: np.ndarray, proportion: float, rounding: str) -> float:
+    """the mean of x without the given proportion of its values at each end, exact,
+    rounded once. The number cut from each end is rounded down, as SciPy, or to the
+    nearest, and down when halfway, as MATLAB. Any NaN gives NaN"""
+    if np.isnan(x).any():
+        return NAN
+    cut = proportion * len(x)
+    cut = math.floor(cut) if rounding == "floor" else math.ceil(cut - 0.5)
+    kept = np.sort(x)[cut : len(x) - cut]
+    return float(sum(Fraction(float(v)) for v in kept) / len(kept))
+
+
+def generate_trim_mean() -> None:
+    """scipy.stats.trim_mean, and the same with MATLAB's rounding of how many to cut"""
+    rng = np.random.default_rng(seed=26)
+    # uneven, so that every number cut gives a different mean
+    ten = np.array([8.0, 1, 512, 32, 2, 128, 4, 256, 16, 64])
+    # time steps at 250 Hz, some far longer where samples are missing
+    steps = 0.004 + 1e-5 * rng.standard_normal(500)
+    steps[rng.choice(500, size=12, replace=False)] *= rng.integers(2, 200, size=12)
+    # cuts of 0, 0.5, 1, 1.5, 1.6, 2.4, 2.5, 2.6, 4 and 4.4 values from ten
+    tenths = [0.0, 0.05, 0.1, 0.15, 0.16, 0.24, 0.25, 0.26, 0.4, 0.44]
+    cases = [
+        ("ten", ten, tenths),
+        ("nine", ten[:9], [0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.45]),
+        ("noise", rng.standard_normal(1001), [0.0, 0.0016, 0.05, 0.1, 0.25, 0.4]),
+        ("steps", steps, [0.025, 0.05, 0.1]),
+        ("ties", np.array([3.0, 1, 2, 2, 1, 2, 3, 3]), [0.0, 0.125, 0.2, 0.3]),
+        ("one", np.array([7.0]), [0.0, 0.1, 0.4]),
+        ("two", np.array([7.0, 2.0]), [0.0, 0.2]),
+        # half from each end leaves the middle value of an odd number, the median
+        ("half", ten[:9], [0.5]),
+        ("nan", np.array([1.0, NAN, 3, 2, 5]), [0.0, 0.2]),  # any NaN gives NaN
+    ]
+    for name, x, proportions in cases:
+        for rounding in ("floor", "nearest"):
+            means = [trim_mean(x, p, rounding) for p in proportions]
+            if rounding == "floor":
+                theirs = [sc.stats.trim_mean(x, p) for p in proportions]
+                assert np.allclose(theirs, means, rtol=1e-14, atol=0, equal_nan=True), (
+                    name
+                )
+            write_vector(
+                "trim_mean",
+                f"{name}_{rounding}",
+                "exactly scipy.stats.trim_mean(x, proportion)"
+                + (", cutting the nearest number" if rounding == "nearest" else ""),
+                {"x": x.tolist(), "proportion": proportions, "rounding": rounding},
+                {"means": means},
             )

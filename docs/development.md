@@ -21,7 +21,7 @@ Regenerating the reference vectors needs more:
 
 ```sh
 just vectors-scipy    # needs uv, which installs the pinned SciPy itself
-just vectors-matlab   # needs MATLAB R2025a with the Signal Processing Toolbox
+just vectors-matlab   # needs MATLAB R2025a with DSP System, Signal Processing and Statistics and Machine Learning toolboxes
 just vectors          # both, SciPy first
 ```
 

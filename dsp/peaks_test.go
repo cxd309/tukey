@@ -289,3 +289,86 @@ func peakIndices(peaks []Peak) (indices []int) {
 	}
 	return
 }
+
+// walkedProminence is a peak's prominence by its definition:
+// walk out each way until x rises above the peak, noting the lowest point,
+// nearest the peak on a tie, and give NaN if a NaN comes first.
+func walkedProminence(x []float64, peak int) (p PeakProminence) {
+	height := x[peak]
+	leftMin, rightMin := height, height
+	p.LeftBase, p.RightBase = peak, peak
+	i := peak
+	for ; i >= 0 && x[i] <= height; i-- {
+		if x[i] < leftMin {
+			leftMin, p.LeftBase = x[i], i
+		}
+	}
+	metNaN := i >= 0 && math.IsNaN(x[i])
+	for i = peak; i < len(x) && x[i] <= height; i++ {
+		if x[i] < rightMin {
+			rightMin, p.RightBase = x[i], i
+		}
+	}
+	metNaN = metNaN || i < len(x) && math.IsNaN(x[i])
+	p.Prominence = height - max(leftMin, rightMin)
+	if metNaN {
+		p.Prominence = math.NaN()
+	}
+	return
+}
+
+// Against walking out from each peak, on noise, noise rounded to a few values so peaks and lows tie,
+// and with NaN and infinities, for every sample as a peak, in reverse order and with repeats.
+func TestPeakProminencesMatchWalking(t *testing.T) {
+	for seed := range uint64(300) {
+		x := noise(5+int(seed%60), seed)
+		if seed%2 == 0 {
+			for i, v := range x {
+				x[i] = math.Round(v)
+			}
+		}
+		if seed%3 == 0 {
+			x[int(seed)%len(x)] = nan
+		}
+		if seed%5 == 0 {
+			x[1], x[len(x)-2] = math.Inf(1), math.Inf(-1)
+		}
+		var peaks []int
+		for i := len(x) - 1; i >= 0; i-- {
+			peaks = append(peaks, i, i)
+		}
+
+		prominences, err := PeakProminences(x, peaks)
+		require.NoError(t, err)
+		for k, peak := range peaks {
+			want, got := walkedProminence(x, peak), prominences[k]
+			assert.Equal(t, want.LeftBase, got.LeftBase, "seed %d, peak %d", seed, peak)
+			assert.Equal(t, want.RightBase, got.RightBase, "seed %d, peak %d", seed, peak)
+			assertEqualNaN(t, []float64{want.Prominence}, []float64{got.Prominence})
+		}
+		if t.Failed() {
+			t.Fatalf("seed %d: %v", seed, x)
+		}
+	}
+}
+
+// A clipped signal has many equally high peaks, so a walk from each crosses the whole signal.
+// Going through it once each way keeps it about as fast as noise.
+func BenchmarkPeakProminences(b *testing.B) {
+	signals := map[string][]float64{"noise": noise(100_000, 1)}
+	clipped := noise(100_000, 2)
+	for i := range clipped {
+		clipped[i] = min(max(3*math.Sin(float64(i)*0.05)+0.3*clipped[i], -2), 2)
+	}
+	signals["clipped"] = clipped
+	for name, x := range signals {
+		found, err := FindPeaks(x)
+		require.NoError(b, err)
+		peaks := peakIndices(found)
+		b.Run(name, func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				_, _ = PeakProminences(x, peaks)
+			}
+		})
+	}
+}

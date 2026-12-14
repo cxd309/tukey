@@ -184,27 +184,36 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 
 ### Signals
 
-| SciPy or NumPy                                        | tukey                                                             |
-| ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `detrend(x)`                                          | `y := dsp.Detrend(x, dsp.DetrendLinear())`                        |
-| `detrend(x, type='constant')`                         | `y := dsp.Detrend(x, dsp.DetrendConstant())`                      |
-| `interp1d(x, y, bounds_error=False)(xi)`              | `yi, err := dsp.Interp1(x, y, xi)`                                |
-| `medfilt(x, n)`                                       | `y, err := dsp.MedFilt(x, n, dsp.MedFiltZeroPad())`               |
-| `savgol_filter(x, n, polyorder)`                      | `y, err := dsp.SavGolFilter(x, n, polyorder)`                     |
-| `savgol_filter(x, n, polyorder, deriv=d, delta=dx)`   | `dsp.SavGolFilter(x, n, polyorder, dsp.SavGolDeriv(d, dx))`       |
-| `convolve(a, v)`                                      | `c, err := dsp.Convolve(a, v)`                                    |
-| `convolve(a, v, mode='same')`                         | `dsp.Convolve(a, v, dsp.ConvolveSame())`                          |
-| `convolve(a, v, method='direct')`                     | `dsp.Convolve(a, v, dsp.ConvolveDirect())`                        |
-| `fftconvolve(a, v)`                                   | `dsp.Convolve(a, v, dsp.ConvolveFFT())`                           |
-| `correlate(a, v)`, `correlation_lags(len(a), len(v))` | `c, err := dsp.Correlate(a, v)`, then `c.Values` and `c.Lags`     |
-| `find_peaks(x)`                                       | `peaks, err := dsp.FindPeaks(x)`                                  |
-| `find_peaks(x, height=h, threshold=t)`                | `dsp.FindPeaks(x, dsp.MinPeakHeight(h), dsp.PeakThreshold(t))`    |
-| `find_peaks(x, distance=d)`                           | `dsp.FindPeaks(x, dsp.MinPeakDistance(d))`                        |
-| `find_peaks(x, prominence=p, width=w)`                | `dsp.FindPeaks(x, dsp.MinPeakProminence(p), dsp.MinPeakWidth(w))` |
-| `peak_prominences(x, peaks)`                          | `dsp.PeakProminences(x, peaks)`                                   |
-| `peak_widths(x, peaks, rel_height=r)`                 | `dsp.PeakWidths(x, peaks, r)`                                     |
-| `hilbert(x)`                                          | `y := dsp.Hilbert(x)`                                             |
-| `envelope(x)`                                         | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`          |
+| SciPy or NumPy                                              | tukey                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| `detrend(x)`                                                | `y := dsp.Detrend(x, dsp.DetrendLinear())`                        |
+| `detrend(x, type='constant')`                               | `y := dsp.Detrend(x, dsp.DetrendConstant())`                      |
+| `interp1d(x, y, bounds_error=False)(xi)`                    | `yi, err := dsp.Interp1(x, y, xi)`                                |
+| `interp1d(x, y, kind='previous', bounds_error=False)(xi)`   | `dsp.Interp1(x, y, xi, dsp.InterpolatePrevious())`                |
+| `interp1d(x, y, kind='next', bounds_error=False)(xi)`       | `dsp.Interp1(x, y, xi, dsp.InterpolateNext())`                    |
+| `interp1d(x, y, kind='nearest-up', bounds_error=False)(xi)` | `dsp.Interp1(x, y, xi, dsp.InterpolateNearest())`                 |
+| `interp1d(x, y, fill_value='extrapolate')(xi)`              | `dsp.Interp1(x, y, xi, dsp.ExtrapolateLinear())`                  |
+| `interp1d(x, y, bounds_error=False, fill_value=v)(xi)`      | `dsp.Interp1(x, y, xi, dsp.ExtrapolateConstant(v))`               |
+| `numpy.interp(xi, x, y)`                                    | `dsp.Interp1(x, y, xi, dsp.ExtrapolateNearest())`                 |
+| `scipy.ndimage.uniform_filter1d(x, n)`                      | `y, err := dsp.MovMean(x, n)`                                     |
+| `scipy.ndimage.maximum_filter1d(x, n)`                      | `y, err := dsp.MovMax(x, n)`                                      |
+| `scipy.ndimage.minimum_filter1d(x, n)`                      | `y, err := dsp.MovMin(x, n)`                                      |
+| `medfilt(x, n)`                                             | `y, err := dsp.MedFilt(x, n, dsp.MedFiltZeroPad())`               |
+| `savgol_filter(x, n, polyorder)`                            | `y, err := dsp.SavGolFilter(x, n, polyorder)`                     |
+| `savgol_filter(x, n, polyorder, deriv=d, delta=dx)`         | `dsp.SavGolFilter(x, n, polyorder, dsp.SavGolDeriv(d, dx))`       |
+| `convolve(a, v)`                                            | `c, err := dsp.Convolve(a, v)`                                    |
+| `convolve(a, v, mode='same')`                               | `dsp.Convolve(a, v, dsp.ConvolveSame())`                          |
+| `convolve(a, v, method='direct')`                           | `dsp.Convolve(a, v, dsp.ConvolveDirect())`                        |
+| `fftconvolve(a, v)`                                         | `dsp.Convolve(a, v, dsp.ConvolveFFT())`                           |
+| `correlate(a, v)`, `correlation_lags(len(a), len(v))`       | `c, err := dsp.Correlate(a, v)`, then `c.Values` and `c.Lags`     |
+| `find_peaks(x)`                                             | `peaks, err := dsp.FindPeaks(x)`                                  |
+| `find_peaks(x, height=h, threshold=t)`                      | `dsp.FindPeaks(x, dsp.MinPeakHeight(h), dsp.PeakThreshold(t))`    |
+| `find_peaks(x, distance=d)`                                 | `dsp.FindPeaks(x, dsp.MinPeakDistance(d))`                        |
+| `find_peaks(x, prominence=p, width=w)`                      | `dsp.FindPeaks(x, dsp.MinPeakProminence(p), dsp.MinPeakWidth(w))` |
+| `peak_prominences(x, peaks)`                                | `dsp.PeakProminences(x, peaks)`                                   |
+| `peak_widths(x, peaks, rel_height=r)`                       | `dsp.PeakWidths(x, peaks, r)`                                     |
+| `hilbert(x)`                                                | `y := dsp.Hilbert(x)`                                             |
+| `envelope(x)`                                               | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`          |
 
 #### Differences to note:
 
@@ -212,7 +221,13 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
   A window holding NaN gives NaN, where `medfilt`'s result depends on how NaN sorts.
 - `SavGolFilter` is exact at any degree, where `savgol_filter` loses digits for long windows and high degrees.
   Only `mode='interp'`, SciPy's default, is supported.
-- `Interp1` gives NaN outside x's range, the same as `interp1d(bounds_error=False)`, where `numpy.interp` repeats the end values.
+- `Interp1` gives NaN outside x's range by default, where `interp1d` raises an error unless given `bounds_error=False`.
+  The choice inside the range and the choice outside it are separate options, so any two can be combined.
+- `InterpolateNearest` takes the later sample when halfway, the same as `kind='nearest-up'`, where `kind='nearest'` takes the earlier one.
+- `MovMean`, `MovMax` and `MovMin` shorten the window at the ends of the signal, where `scipy.ndimage` extends the signal.
+  A NaN or a very large sample affects only the windows that hold it,
+  where `uniform_filter1d` keeps a running sum, which carries a NaN, or a large sample's rounding error, to the end of the signal.
+  `MovOmitNaN()` leaves NaN out.
 - `Correlate` returns the lags with the values.
   For `mode='same'` with an odd `len(a)` and an even `len(v)`, `correlation_lags` labels every lag one high, and tukey doesn't.
 - `FindPeaks` takes a minimum for each limit, where `find_peaks` also takes a `(min, max)` range.
@@ -276,6 +291,7 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 | ------------------------------------------- | --------------------------------------------- |
 | `numpy.sum(x)`                              | `s := dsp.Sum(x)`                             |
 | `numpy.mean(x)`                             | `m, err := dsp.Mean(x)`                       |
+| `scipy.stats.trim_mean(x, proportion)`      | `m, err := dsp.TrimMean(x, proportion)`       |
 | `numpy.sqrt(numpy.mean(x**2))`              | `r, err := dsp.RMS(x)`                        |
 | `numpy.percentile(x, p)`                    | `v, err := dsp.Percentile(x, p)`              |
 | `numpy.percentile(x, p, method='hazen')`    | `dsp.Percentile(x, p, dsp.PercentileHazen())` |
@@ -288,5 +304,6 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 #### Differences to note:
 
 - Sums are compensated, so they're exact on cases where NumPy's pairwise sum rounds.
-- `Mean`, `RMS` and `Percentile` of an empty signal return an error.
+- `Mean`, `TrimMean`, `RMS` and `Percentile` of an empty signal return an error.
+- `TrimMean` returns an error if it would cut every value, where `trim_mean` gives NaN.
 - `CumTrapz` starts at 0, the same as `cumulative_trapezoid(..., initial=0)`.

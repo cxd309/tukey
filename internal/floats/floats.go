@@ -26,6 +26,12 @@ func (s *Sum) Add(v float64) {
 	s.sum, s.lost = compensatedAdd(s.sum, s.lost, v)
 }
 
+// AddSum adds everything other holds
+func (s *Sum) AddSum(other Sum) {
+	s.Add(other.sum)
+	s.lost += other.lost
+}
+
 // compensatedAdd is one step of Neumaier's sum: sum + v, with the bits that addition rounds of added to lost.
 // It takes and returns plan values, so a loop can keep sum and lost in registers.
 func compensatedAdd(sum, lost, v float64) (newSum, newLost float64) {

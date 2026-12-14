@@ -1,0 +1,48 @@
+{
+  "description": "exactly scipy.stats.trim_mean(x, proportion), cutting the nearest number",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      8.0,
+      1.0,
+      512.0,
+      32.0,
+      2.0,
+      128.0,
+      4.0,
+      256.0,
+      16.0,
+      64.0
+    ],
+    "proportion": [
+      0.0,
+      0.05,
+      0.1,
+      0.15,
+      0.16,
+      0.24,
+      0.25,
+      0.26,
+      0.4,
+      0.44
+    ],
+    "rounding": "nearest"
+  },
+  "output": {
+    "means": [
+      102.3,
+      102.3,
+      63.75,
+      63.75,
+      42.0,
+      42.0,
+      42.0,
+      30.0,
+      24.0,
+      24.0
+    ]
+  }
+}

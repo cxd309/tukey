@@ -1207,7 +1207,10 @@
       198.5,
       198.75,
       199.0
-    ]
+    ],
+    "method": "linear",
+    "extrapolate": "none",
+    "value": null
   },
   "output": {
     "yi": [

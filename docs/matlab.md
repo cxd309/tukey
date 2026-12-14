@@ -2,7 +2,12 @@
 
 # Coming from MATLAB
 
-How to port existing applications from MATLAB or how to use tukey for engineers familiar with matlab. Some of these functions are inside the DSP System Toolbox or Signal Processing Toolbox add-ons.
+How to port existing applications from MATLAB or how to use tukey for engineers familiar with matlab.
+Some functions require the following add-ons:
+
+- DSP System Toolbox
+- Signal Processing Toolbox
+- Statistics and Machine Learning Toolbox
 
 ## Packages
 
@@ -217,30 +222,39 @@ The noise functions take a length `n` rather than sample times.
 
 ### Signals
 
-| MATLAB                                             | tukey                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `y = detrend(x)`                                   | `y := dsp.Detrend(x, dsp.DetrendLinear())`                                                       |
-| `y = detrend(x, 0)`                                | `y := dsp.Detrend(x, dsp.DetrendConstant())`                                                     |
-| `yi = interp1(x, y, xi)`                           | `yi, err := dsp.Interp1(x, y, xi)`                                                               |
-| `fillmissing(x, 'linear')`                         | `y := dsp.FillMissing(x, dsp.FillLinear())`                                                      |
-| `fillmissing(x, 'constant', v)`                    | `y := dsp.FillMissing(x, dsp.FillConstant(v))`                                                   |
-| `y = medfilt1(x, n)`                               | `y, err := dsp.MedFilt(x, n, dsp.MedFiltZeroPad())`                                              |
-| `y = medfilt1(x, n, 'truncate')`                   | `y, err := dsp.MedFilt(x, n)`                                                                    |
-| `y = sgolayfilt(x, order, n)`                      | `y, err := dsp.SavGolFilter(x, n, order)`                                                        |
-| `c = conv(a, v)`                                   | `c, err := dsp.Convolve(a, v)`                                                                   |
-| `c = conv(a, v, 'same')`                           | `c, err := dsp.Convolve(a, v, dsp.ConvolveSame())`                                               |
-| `[r, lags] = xcorr(a, v)`                          | `c, err := dsp.Correlate(a, v)`, then `c.Values` and `c.Lags`                                    |
-| `[pks, locs] = findpeaks(x)`                       | `peaks, err := dsp.FindPeaks(x, dsp.MATLABPeaks())`                                              |
-| `findpeaks(x, 'MinPeakDistance', d)`               | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakDistance(d+1))`                                  |
-| `findpeaks(x, 'MinPeakHeight', h)`                 | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakHeight(h))`                                      |
-| `findpeaks(x, 'Threshold', t)`                     | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.PeakThreshold(t))`                                      |
-| `findpeaks(x, 'MinPeakProminence', p)`             | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakProminence(p))`                                  |
-| `findpeaks(x, 'MinPeakWidth', w)`                  | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakWidth(w))`                                       |
-| `[~, ~, w, p] = findpeaks(x)`                      | `dsp.PeakWidths(x, indices, 0.5)` and `dsp.PeakProminences(x, indices)`                          |
-| `y = hilbert(x)`                                   | `y := dsp.Hilbert(x)`                                                                            |
-| `[up, lo] = envelope(x)`                           | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`                                         |
-| `[up, lo] = envelope(x, n, 'rms')`                 | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeRMS(n))`                                             |
-| `[istart, istop, dist] = findsignal(data, signal)` | `match, err := dsp.FindSignal(data, signal)`, then `match.Start`, `match.Stop`, `match.Distance` |
+| MATLAB                                                            | tukey                                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `y = detrend(x)`                                                  | `y := dsp.Detrend(x, dsp.DetrendLinear())`                                                       |
+| `y = detrend(x, 0)`                                               | `y := dsp.Detrend(x, dsp.DetrendConstant())`                                                     |
+| `yi = interp1(x, y, xi)`                                          | `yi, err := dsp.Interp1(x, y, xi)`                                                               |
+| `interp1(x, y, xi, 'previous')`                                   | `dsp.Interp1(x, y, xi, dsp.InterpolatePrevious())`                                               |
+| `interp1(x, y, xi, 'next')`                                       | `dsp.Interp1(x, y, xi, dsp.InterpolateNext())`                                                   |
+| `interp1(x, y, xi, 'nearest')`                                    | `dsp.Interp1(x, y, xi, dsp.InterpolateNearest())`                                                |
+| `interp1(x, y, xi, 'linear', 'extrap')`                           | `dsp.Interp1(x, y, xi, dsp.ExtrapolateLinear())`                                                 |
+| `interp1(x, y, xi, 'linear', v)`                                  | `dsp.Interp1(x, y, xi, dsp.ExtrapolateConstant(v))`                                              |
+| `F = griddedInterpolant(x, y, 'linear', 'nearest')`, then `F(xi)` | `dsp.Interp1(x, y, xi, dsp.ExtrapolateNearest())`                                                |
+| `fillmissing(x, 'linear')`                                        | `y := dsp.FillMissing(x, dsp.FillLinear())`                                                      |
+| `fillmissing(x, 'constant', v)`                                   | `y := dsp.FillMissing(x, dsp.FillConstant(v))`                                                   |
+| `y = movmean(x, n)`                                               | `y, err := dsp.MovMean(x, n)`                                                                    |
+| `y = movmax(x, n)`                                                | `y, err := dsp.MovMax(x, n, dsp.MovOmitNaN())`                                                   |
+| `y = movmin(x, n)`                                                | `y, err := dsp.MovMin(x, n, dsp.MovOmitNaN())`                                                   |
+| `y = medfilt1(x, n)`                                              | `y, err := dsp.MedFilt(x, n, dsp.MedFiltZeroPad())`                                              |
+| `y = medfilt1(x, n, 'truncate')`                                  | `y, err := dsp.MedFilt(x, n)`                                                                    |
+| `y = sgolayfilt(x, order, n)`                                     | `y, err := dsp.SavGolFilter(x, n, order)`                                                        |
+| `c = conv(a, v)`                                                  | `c, err := dsp.Convolve(a, v)`                                                                   |
+| `c = conv(a, v, 'same')`                                          | `c, err := dsp.Convolve(a, v, dsp.ConvolveSame())`                                               |
+| `[r, lags] = xcorr(a, v)`                                         | `c, err := dsp.Correlate(a, v)`, then `c.Values` and `c.Lags`                                    |
+| `[pks, locs] = findpeaks(x)`                                      | `peaks, err := dsp.FindPeaks(x, dsp.MATLABPeaks())`                                              |
+| `findpeaks(x, 'MinPeakDistance', d)`                              | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakDistance(d+1))`                                  |
+| `findpeaks(x, 'MinPeakHeight', h)`                                | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakHeight(h))`                                      |
+| `findpeaks(x, 'Threshold', t)`                                    | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.PeakThreshold(t))`                                      |
+| `findpeaks(x, 'MinPeakProminence', p)`                            | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakProminence(p))`                                  |
+| `findpeaks(x, 'MinPeakWidth', w)`                                 | `dsp.FindPeaks(x, dsp.MATLABPeaks(), dsp.MinPeakWidth(w))`                                       |
+| `[~, ~, w, p] = findpeaks(x)`                                     | `dsp.PeakWidths(x, indices, 0.5)` and `dsp.PeakProminences(x, indices)`                          |
+| `y = hilbert(x)`                                                  | `y := dsp.Hilbert(x)`                                                                            |
+| `[up, lo] = envelope(x)`                                          | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`                                         |
+| `[up, lo] = envelope(x, n, 'rms')`                                | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeRMS(n))`                                             |
+| `[istart, istop, dist] = findsignal(data, signal)`                | `match, err := dsp.FindSignal(data, signal)`, then `match.Start`, `match.Stop`, `match.Distance` |
 
 #### Differences to note:
 
@@ -261,6 +275,12 @@ The noise functions take a length `n` rather than sample times.
   `SearchFast()` rounds the same way as MATLAB.
   Only `findsignal`'s default options are supported so far.
 - `Interp1` needs `x` strictly increasing.
+  The choice inside x's range and the choice outside it are separate options, the same as `griddedInterpolant`,
+  where `interp1`'s `'extrap'` extrapolates by the method it interpolates by.
+  `'pchip'`, `'makima'` and `'spline'` aren't supported yet.
+- `MovMean`, `MovMax` and `MovMin` all give NaN for a window holding a NaN, the same as `movmean`,
+  and `MovOmitNaN()` leaves NaN out, which is the default for `movmax` and `movmin`.
+  Windows of `[before after]` samples, `'Endpoints'` and `'SamplePoints'` aren't supported.
 
 ### Resampling
 
@@ -321,6 +341,7 @@ Where MATLAB is given an integer n for its window, pass `window.Hamming(n)`, whi
 | --------------------- | ------------------------------------------------------- |
 | `s = sum(x)`          | `s := dsp.Sum(x)`                                       |
 | `m = mean(x)`         | `m, err := dsp.Mean(x)`                                 |
+| `m = trimmean(x, p)`  | `m, err := dsp.TrimMean(x, p/200, dsp.TrimMeanRound())` |
 | `r = rms(x)`          | `r, err := dsp.RMS(x)`                                  |
 | `v = prctile(x, p)`   | `v, err := dsp.Percentile(x, p, dsp.PercentileHazen())` |
 | `d = diff(x)`         | `d := dsp.Diff(x)`                                      |
@@ -335,6 +356,10 @@ Where MATLAB is given an integer n for its window, pass `window.Hamming(n)`, whi
 - Sums are compensated, so they're closer to the exact answer than MATLAB's plain sums,
   e.g. 1e8, then 20,000 values of 0.001, then -1e8, sums to 20, where `sum` gives 20.00001.
 - `Mean` and `RMS` of an empty signal return an error, where MATLAB gives NaN.
+- `TrimMean` takes the proportion to cut from each end, where `trimmean` takes the total percentage across both.
+  It rounds the number of values to cut down by default, and `TrimMeanRound()` rounds it to the nearest, the same as `trimmean`.
+  Any NaN gives NaN, where `trimmean` ignores it.
+  `'weighted'` isn't supported.
 - `Percentile` is linear by default, and `PercentileHazen()` is `prctile`.
   Any NaN gives NaN, where `prctile` ignores it, so use `FillMissing` first.
   It takes one `p` per call, where `prctile` takes a vector.

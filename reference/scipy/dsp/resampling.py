@@ -38,15 +38,30 @@ import mpmath as mp
 import numpy as np
 import scipy as sc
 
-from dsp.convolution import assert_close, exact_convolve
+from dsp.convolution import assert_close, two_product
 from write import write_vector
+
+
+def exact_upsampled(
+    h: np.ndarray, x: np.ndarray, up: int, positions: range
+) -> list[float]:
+    """x upsampled by up and convolved with h, at the given positions, each output exact
+
+    Only the taps that meet a sample of x are multiplied, not the inserted zeros,
+    as a dense convolution of cd_to_dat's 160,000 zeros and 3,201 taps takes gigabytes"""
+    outputs = []
+    for position in positions:
+        taps = np.arange(position % up, len(h), up)
+        samples = position // up - np.arange(len(taps))
+        meets = (samples >= 0) & (samples < len(x))
+        p, e = two_product(h[taps[meets]], x[samples[meets]])
+        outputs.append(math.fsum(p.tolist() + e.tolist()))
+    return outputs
 
 
 def exact_upfirdn(h: np.ndarray, x: np.ndarray, up: int, down: int) -> list[float]:
     """upsample x by up, convolve with h, keep every down-th, each output exact"""
-    upsampled = np.zeros((len(x) - 1) * up + 1)
-    upsampled[::up] = x
-    return exact_convolve(upsampled, h)[::down]
+    return exact_upsampled(h, x, up, range(0, (len(x) - 1) * up + len(h), down))
 
 
 def upfirdn_cases() -> list[tuple[str, np.ndarray, np.ndarray, int, int]]:
@@ -106,10 +121,9 @@ def resample_poly_definition(
     x: np.ndarray, up: int, down: int, h: np.ndarray
 ) -> list[float]:
     """x upsampled and filtered exactly by up·h, then sampled every down from h's delay"""
-    filtered = exact_upfirdn(up * h, x, up, 1)
     delay = (len(h) - 1) // 2
     n_out = -(-len(x) * up // down)
-    return [filtered[k * down + delay] for k in range(n_out)]
+    return exact_upsampled(up * h, x, up, range(delay, delay + n_out * down, down))
 
 
 def odd_extension(x: np.ndarray, e: int) -> np.ndarray:
@@ -122,10 +136,10 @@ def resample_poly_antireflect_definition(
 ) -> list[float]:
     """resample_poly_definition on x extended past the filter's reach by odd reflection"""
     e = min(len(x) - 1, len(h) // up + 1)
-    filtered = exact_upfirdn(up * h, odd_extension(x, e), up, 1)
     delay = (len(h) - 1) // 2 + e * up
     n_out = -(-len(x) * up // down)
-    return [filtered[k * down + delay] for k in range(n_out)]
+    positions = range(delay, delay + n_out * down, down)
+    return exact_upsampled(up * h, odd_extension(x, e), up, positions)
 
 
 def resample_poly_cases() -> list[tuple[str, np.ndarray, int, int, dict]]:

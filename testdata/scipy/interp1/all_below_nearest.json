@@ -1,0 +1,42 @@
+{
+  "description": "exactly numpy.interp(xi, x, y)",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "y": [
+      3.0,
+      1.0,
+      4.0,
+      1.0,
+      5.0
+    ],
+    "xi": [
+      -5.0,
+      -4.0,
+      -3.0,
+      -2.0,
+      -1.0
+    ],
+    "method": "linear",
+    "extrapolate": "nearest",
+    "value": null
+  },
+  "output": {
+    "yi": [
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0
+    ]
+  }
+}

@@ -13,10 +13,34 @@ function [output, description] = detrendVector(params)
 end
 
 function [output, description] = interp1Vector(params)
-    % linear by default, NaN outside the range of x
-    yi = interp1(params.x, params.y, params.xi);
+    % interp1 only extrapolates by the method it interpolates by, so
+    % griddedInterpolant does the mixtures, and has the same methods
+    [x, y, xi] = deal(params.x, params.y, params.xi);
+    method = string(params.method);
+    switch params.extrapolate
+        case {"linear", "nearest"}
+            if method == "linear" && params.extrapolate == "linear"
+                yi = interp1(x, y, xi, "linear", "extrap");
+                description = "interp1(x, y, xi, ""linear"", ""extrap"")";
+            else
+                f = griddedInterpolant(x, y, method, params.extrapolate);
+                yi = f(xi);
+                format = "griddedInterpolant(x, y, ""%s"", ""%s"")";
+                description = sprintf(format, method, params.extrapolate);
+            end
+        case "constant"
+            yi = interp1(x, y, xi, method, params.value);
+            description = sprintf("interp1(x, y, xi, ""%s"", %g)", ...
+                                  method, params.value);
+        otherwise
+            % NaN outside the range of x
+            yi = interp1(x, y, xi, method);
+            description = "interp1(x, y, xi)";
+            if method ~= "linear"
+                description = sprintf("interp1(x, y, xi, ""%s"")", method);
+            end
+    end
     output = struct("yi", encode.vec(yi));
-    description = "interp1(x, y, xi)";
 end
 
 function [output, description] = fillmissingVector(params)

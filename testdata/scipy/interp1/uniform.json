@@ -75,7 +75,10 @@
       9.5,
       9.75,
       10.0
-    ]
+    ],
+    "method": "linear",
+    "extrapolate": "none",
+    "value": null
   },
   "output": {
     "yi": [

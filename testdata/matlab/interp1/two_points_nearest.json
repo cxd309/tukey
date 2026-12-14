@@ -1,0 +1,22 @@
+{"description": "griddedInterpolant(x, y, \"linear\", \"nearest\")", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "x": [
+      1.0,
+      3.0
+    ],
+    "y": [
+      2.0,
+      -1.0
+    ],
+    "xi": [
+      -4.0,
+      0.5,
+      1.0,
+      2.5,
+      3.0,
+      3.5,
+      9.0
+    ],
+    "method": "linear",
+    "extrapolate": "nearest",
+    "value": null
+  }, "output": {"yi": [2, 2, 2, -0.25, -1, -1, -1]}}
