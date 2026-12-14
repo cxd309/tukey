@@ -177,7 +177,10 @@ MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 
 | Function                   | Against SciPy | Against MATLAB            |
 | -------------------------- | ------------- | ------------------------- |
 | `Detrend`                  | 5.6e-16       | 1.2e-15                   |
-| `Interp1`                  | 1.3e-16       | 2.2e-16                   |
+| `Interp1`                  | 2.1e-16 *     | 2.2e-16                   |
+| `Interp1`, step methods    | exact         | exact                     |
+| `MovMean`                  | 2.2e-16 *     | 1.4e-15                   |
+| `MovMax`, `MovMin`         | exact         | exact                     |
 | `FillMissing`              | exact         | exact                     |
 | `RMS`                      | 1.4e-16       | 1.2e-16                   |
 | `MedFilt`                  | exact *       | 2.8e-17                   |
@@ -225,19 +228,20 @@ Against MATLAB, its large factors are in [the difficult filters](#the-difficult-
 
 ### Reductions
 
-| Function     | Against SciPy | Against MATLAB                  |
-| ------------ | ------------- | ------------------------------- |
-| `Sum`        | exact *       | 9.0e-14                         |
-| `Mean`       | exact *       | 9.0e-14                         |
-| `Diff`       | exact         | exact                           |
-| `Grad`       | exact         | 2.1e-14                         |
-| `CumSum`     | exact *       | 3.6e-13                         |
-| `Trapz`      | exact *       | 9.0e-14                         |
-| `CumTrapz`   | exact *       | 3.6e-13                         |
-| `Percentile` | exact         | 4.0e-17, with `PercentileHazen` |
+| Function     | Against SciPy | Against MATLAB                                   |
+| ------------ | ------------- | ------------------------------------------------ |
+| `Sum`        | exact *       | 9.0e-14                                          |
+| `Mean`       | exact *       | 9.0e-14                                          |
+| `TrimMean`   | 2.2e-16 *     | 8.4e-15, with `TrimMeanRound` or `TrimMeanFloor` |
+| `Diff`       | exact         | exact                                            |
+| `Grad`       | exact         | 2.1e-14                                          |
+| `CumSum`     | exact *       | 3.6e-13                                          |
+| `Trapz`      | exact *       | 9.0e-14                                          |
+| `CumTrapz`   | exact *       | 3.6e-13                                          |
+| `Percentile` | exact         | 4.0e-17, with `PercentileHazen`                  |
 
 tukey's sums are compensated, so they match exact sums.
-MATLAB sums plainly, so its figures are relative to the sum of the magnitudes, the scale it rounds at.
+MATLAB sums plainly, so its figures for the sums, `Mean` and the integrals are relative to the sum of the magnitudes, the scale it rounds at.
 
 ## The difficult filters
 
@@ -277,6 +281,8 @@ These are why some comparisons are against the exact answer.
 - `group_delay` gives 0 at a zero on the unit circle, and is 3% off for `butter(8, 0.01)`.
 - `savgol_filter` fits raw powers of the positions by `lstsq`, 1e-12 off at n = 21, and wrong by 21% at n = 101, degree 10.
 - `medfilt` only zero-pads, and handles NaN however it happens to sort.
+- `uniform_filter1d` keeps a running sum, so a large sample leaves its rounding error behind:
+  after a 1e16 among noise, every later mean of 5 samples is wrong, still by 0.16 at the end of the signal.
 - `chirp` and `sweep_poly` take the cosine of the phase in radians, which loses digits as it grows,
   1.8e-10 and 1.2e-10 off over ten seconds of audio.
 - `numpy.sinc` rounds π·x before the sine, 3.5e-10 off near x = 10^6 relative to the value there.
@@ -318,6 +324,8 @@ These set the larger figures against MATLAB.
 - MATLAB's `grpdelay` on `butter(8, 0.01)`'s (b, a), which is 7.3% off.
 - MATLAB's `medfilt1` at a midpoint of two subnormals, and `sgolayfilt` at n = 101, degree 10, which are in a suite of their own.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
+- `TrimMean` against MATLAB with NaN, which `trimmean` ignores where tukey gives NaN,
+  and cutting half from each end, which `trimmean` doesn't allow.
 - `resample(x, p, q, b)` with an even-length `b`, whose delay is one upsampled sample longer than SciPy's,
   `ResamplePaddingOdd` against MATLAB, which has none, and `interpft` when downsampling, as it aliases.
 - Noise sample by sample, as the random generators differ, and MATLAB's `'pink'` and `'brown'`, which use their own filters.

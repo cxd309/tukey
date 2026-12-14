@@ -54,6 +54,9 @@
 //	Detrend              detrend                       detrend
 //	Interp1              interp1d(bounds_error=False)  interp1
 //	FillMissing                                        fillmissing
+//	MovMean              ndimage.uniform_filter1d      movmean
+//	MovMax               ndimage.maximum_filter1d      movmax, with MovOmitNaN
+//	MovMin               ndimage.minimum_filter1d      movmin, with MovOmitNaN
 //	Convolve             convolve                      conv
 //	Correlate            correlate, correlation_lags   xcorr
 //	MedFilt              medfilt                       medfilt1
@@ -88,6 +91,7 @@
 //	tukey                NumPy and SciPy               MATLAB
 //	Sum                  numpy.sum                     sum
 //	Mean                 numpy.mean                    mean
+//	TrimMean             stats.trim_mean               trimmean, with TrimMeanRound
 //	RMS                                                rms
 //	Percentile           numpy.percentile              prctile, with PercentileHazen
 //	Diff                 numpy.diff                    diff
@@ -133,6 +137,10 @@
 //
 // Signals:
 //   - indices are 0-based, in FindPeaks, PeakProminences, PeakWidths and FindSignal
+//   - Interp1 gives NaN outside x's range by default,
+//     and its options inside and outside the range are separate, so any two can be combined
+//   - MovMean, MovMax and MovMin shorten the window at the ends, same as MATLAB, where SciPy extends the signal,
+//     and give NaN for a window holding one, where MATLAB's movmax and movmin leave it out, MovOmitNaN
 //   - ConvolveSame starts one output earlier than MATLAB's conv 'same' for an even len(v),
 //     and ConvolveValid with v longer than a isn't empty
 //   - Correlate gives only the lags where a and v overlap, where xcorr pads the shorter with zeros
@@ -162,6 +170,8 @@
 //   - sums are compensated, so a long signal, or small values among large ones, keeps its low bits,
 //     e.g. 1e8, 20,000 values of 0.001 and -1e8 sum to 20, where MATLAB's sum gives 20.00001
 //   - Mean and RMS of an empty signal return ErrSignalTooShort, where MATLAB's mean and rms give NaN
+//   - TrimMean takes the proportion to cut from each end, same as SciPy, where trimmean takes the total percentage,
+//     and any NaN gives NaN, where trimmean ignores it
 //   - Percentile is linear by default, same as NumPy, and PercentileHazen is MATLAB's prctile,
 //     but any NaN gives NaN, where prctile ignores it, so use FillMissing first
 //
@@ -177,7 +187,7 @@
 // A sample and a filter coefficient of exactly 0 contribute nothing,
 // so a zero coefficient never turns a NaN or infinite sample into NaN.
 // Interpolating next to an infinite value gives that infinity, its limit.
-// Each function's doc says where it differs, e.g. Percentile, where any NaN gives NaN.
+// Each function's doc says where it differs, e.g. Percentile and TrimMean, where any NaN gives NaN.
 //
 // A NaN or infinite parameter, coefficient, state or window tap returns an error,
 // unless the function's doc gives it a meaning, e.g. MinPeakHeight(math.Inf(-1)) is no limit.
