@@ -1,0 +1,10 @@
+{"description": "bilinear(b, a, fs), without b and a's leading zeros", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "b": [
+      1.0
+    ],
+    "a": [
+      1.0,
+      0.0
+    ],
+    "fs": 100.0
+  }, "output": {"b": [0.0050000000000000044, 0.0050000000000000044], "a": [1, -1]}}

@@ -1,13 +1,14 @@
 function g = design()
     % DESIGN Filter design: butter, cheby1, cheby2, ellip and bessel, the
-    % order selections buttord, cheb1ord, cheb2ord and ellipord, fir1, and
-    % iirnotch and iirpeak, which are in the DSP System Toolbox.
+    % order selections buttord, cheb1ord, cheb2ord and ellipord, fir1,
+    % iirnotch and iirpeak, which are in the DSP System Toolbox, and
+    % bilinear.
     %
     % Not reproduced: zpk2sos, as zp2sos factorises differently (the same
     % filter in different sections).
     categories = {"butter", "cheby1", "cheby2", "ellip", "bessel", ...
                   "buttord", "cheb1ord", "cheb2ord", "ellipord", "firwin", ...
-                  "iirnotch", "iirpeak"};
+                  "iirnotch", "iirpeak", "bilinear"};
     runs = {@butterVector, @cheby1Vector, @cheby2Vector, @ellipVector, ...
             @besselVector, ...
             @(params) ordVector(@buttord, "buttord", params), ...
@@ -16,7 +17,8 @@ function g = design()
             @(params) ordVector(@ellipord, "ellipord", params), ...
             @firwinVector, ...
             @(params) notchVector(@iirnotch, "iirnotch", params), ...
-            @(params) notchVector(@iirpeak, "iirpeak", params)};
+            @(params) notchVector(@iirpeak, "iirpeak", params), ...
+            @bilinearVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -134,4 +136,21 @@ function [output, description] = designVector(design, name, params, dbArgs)
     end
     description = sprintf("%s(%d, %s%s, ""%s""); zp2sos of its zpk", ...
                           name, params.order, dbText, mat2str(wn), btype);
+end
+
+function [output, description] = bilinearVector(params)
+    % bilinear needs b's degree to be no higher than a's, so the
+    % differentiator is skipped. It reads a scalar b and a as zeros and
+    % poles, so the plain gain is too. Leading zeros don't count towards
+    % either's degree, so they're removed first.
+    output = [];
+    description = "";
+    b = params.b(find(params.b, 1):end)';
+    a = params.a(find(params.a, 1):end)';
+    if numel(b) > numel(a) || isscalar(a)
+        return
+    end
+    [bz, az] = bilinear(b, a, params.fs);
+    output = struct("b", encode.vec(bz), "a", encode.vec(az));
+    description = "bilinear(b, a, fs), without b and a's leading zeros";
 end

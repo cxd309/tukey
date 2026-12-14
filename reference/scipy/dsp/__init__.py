@@ -1,6 +1,7 @@
 """Reference vectors for tukey/dsp: filter design, filtering and frequency response"""
 
 from dsp.alignment import generate_findsignal
+from dsp.bilinear import generate_bilinear
 from dsp.conditioning import (
     generate_detrend,
     generate_fillmissing,
@@ -81,6 +82,7 @@ GENERATORS = [
     generate_iirpeak,
     generate_firwin,
     generate_zpk2sos,
+    generate_bilinear,
     generate_filter,
     generate_lfilter_zi,
     generate_lfilter_state,
