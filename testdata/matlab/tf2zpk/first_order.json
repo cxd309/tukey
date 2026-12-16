@@ -1,0 +1,10 @@
+{"description": "tf2zpk(b, a)", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "b": [
+      1.0,
+      1.0
+    ],
+    "a": [
+      1.0,
+      -0.5
+    ]
+  }, "output": {"z": {"re": [-1], "im": [0]}, "p": {"re": [0.5], "im": [0]}, "k": 1}}

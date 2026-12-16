@@ -1,14 +1,14 @@
 function g = design()
     % DESIGN Filter design: butter, cheby1, cheby2, ellip and bessel, the
     % order selections buttord, cheb1ord, cheb2ord and ellipord, fir1,
-    % iirnotch and iirpeak, which are in the DSP System Toolbox, and
-    % bilinear.
+    % iirnotch and iirpeak, which are in the DSP System Toolbox,
+    % bilinear, and tf2zpk.
     %
     % Not reproduced: zpk2sos, as zp2sos factorises differently (the same
     % filter in different sections).
     categories = {"butter", "cheby1", "cheby2", "ellip", "bessel", ...
                   "buttord", "cheb1ord", "cheb2ord", "ellipord", "firwin", ...
-                  "iirnotch", "iirpeak", "bilinear"};
+                  "iirnotch", "iirpeak", "bilinear", "tf2zpk"};
     runs = {@butterVector, @cheby1Vector, @cheby2Vector, @ellipVector, ...
             @besselVector, ...
             @(params) ordVector(@buttord, "buttord", params), ...
@@ -18,7 +18,7 @@ function g = design()
             @firwinVector, ...
             @(params) notchVector(@iirnotch, "iirnotch", params), ...
             @(params) notchVector(@iirpeak, "iirpeak", params), ...
-            @bilinearVector};
+            @bilinearVector, @tf2zpkVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -153,4 +153,13 @@ function [output, description] = bilinearVector(params)
     [bz, az] = bilinear(b, a, params.fs);
     output = struct("b", encode.vec(bz), "a", encode.vec(az));
     description = "bilinear(b, a, fs), without b and a's leading zeros";
+end
+
+function [output, description] = tf2zpkVector(params)
+    % tf2zpk takes b and a in powers of z^-1, so it pads the shorter to the
+    % longer's length, where tf2zp and SciPy's tf2zpk don't.
+    [z, p, k] = tf2zpk(params.b', params.a');
+    output = struct("z", encode.complex(z), "p", encode.complex(p), ...
+                    "k", sprintf("%.17g", k));
+    description = "tf2zpk(b, a)";
 end

@@ -22,7 +22,7 @@ import (
 // Convert a filter defined as a product of sections one section at a time, and filter with SOSFilter,
 // as multiplying them into one b and a loses digits:
 //
-//	sos:= make(dsp.SOS, len(sections))
+//	sos := make(dsp.SOS, len(sections))
 //	for i, section := range sections { // each of first or second order
 //		bz, az, err := dsp.Bilinear(section.b, section.a, fs)
 //		copy(sos[i][:3], bz)

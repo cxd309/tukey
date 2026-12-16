@@ -58,6 +58,7 @@ from dsp.resampling import (
     generate_resample_poly,
     generate_upfirdn,
 )
+from dsp.roots import generate_tf2zpk
 from dsp.smoothing import generate_medfilt, generate_savgol_filter
 from dsp.spectral import (
     generate_periodogram,
@@ -83,6 +84,7 @@ GENERATORS = [
     generate_firwin,
     generate_zpk2sos,
     generate_bilinear,
+    generate_tf2zpk,
     generate_filter,
     generate_lfilter_zi,
     generate_lfilter_state,
