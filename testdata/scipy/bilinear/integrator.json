@@ -1,0 +1,27 @@
+{
+  "description": "exactly scipy.signal.bilinear(b, a, fs), keeping every value of b",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "b": [
+      1.0
+    ],
+    "a": [
+      1.0,
+      0.0
+    ],
+    "fs": 100.0
+  },
+  "output": {
+    "b": [
+      0.005,
+      0.005
+    ],
+    "a": [
+      1.0,
+      -1.0
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 """Reference vectors for tukey/dsp: filter design, filtering and frequency response"""
 
 from dsp.alignment import generate_findsignal
+from dsp.bilinear import generate_bilinear
 from dsp.conditioning import (
     generate_detrend,
     generate_fillmissing,
@@ -57,6 +58,8 @@ from dsp.resampling import (
     generate_resample_poly,
     generate_upfirdn,
 )
+from dsp.roots import generate_tf2zpk
+from dsp.sections import generate_sos2tf, generate_sos2zpk
 from dsp.smoothing import generate_medfilt, generate_savgol_filter
 from dsp.spectral import (
     generate_periodogram,
@@ -81,6 +84,10 @@ GENERATORS = [
     generate_iirpeak,
     generate_firwin,
     generate_zpk2sos,
+    generate_bilinear,
+    generate_tf2zpk,
+    generate_sos2zpk,
+    generate_sos2tf,
     generate_filter,
     generate_lfilter_zi,
     generate_lfilter_state,

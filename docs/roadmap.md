@@ -24,6 +24,7 @@ What tukey has, and what's planned or not.
 | v1.2    | Noise                  | `WhiteNoise`, `ColouredNoise` and the pink, brown, blue and violet colours, by Kasdin's filter, truncated as MATLAB does, or by FFT shaping                      |
 | v1.3    | Resampling             | `UpFirDn` by polyphase filtering, `ResamplePoly`, `Decimate` with SciPy's and MATLAB's conventions, and `Resample` by the FFT                                    |
 | v1.4    | Conditioning           | extrapolation and step methods for `Interp1`, `MovMean`, `MovMax`, `MovMin` and `TrimMean`, with `Envelope`'s RMS, `Percentile` and peak prominences much faster |
+| v1.5    | Conversions            | every conversion between (b, a), sections, and zeros, poles and gain, with `ZPKFromBA`, `SOS.ZPK` and `SOS.BA`, and `Bilinear`, analog (b, a) to digital         |
 
 ## Planned
 
@@ -31,9 +32,6 @@ Valuable, and planned as demand appears, in no particular order.
 
 - Filter design:
   `FIRWin2`, a FIR design from any frequency response, and `KaiserOrd`, the order for a Kaiser-window design.
-- Conversions:
-  (b, a) to zeros, poles and gain, and to sections, the same as SciPy's `tf2zpk` and `tf2sos`,
-  and `Bilinear`, an analog (b, a) filter to digital.
 - Interpolation:
   PCHIP, cubic spline and Makima curves for `Interp1`.
 - Resampling:

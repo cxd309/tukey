@@ -1,0 +1,41 @@
+{
+  "description": "exactly scipy.signal.tf2zpk(b, a), both padded to the same length",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "b": [
+      1.0,
+      0.0
+    ],
+    "a": [
+      1.0,
+      -1.000001,
+      0.2500005
+    ]
+  },
+  "output": {
+    "z": {
+      "re": [
+        0.0,
+        0.0
+      ],
+      "im": [
+        0.0,
+        0.0
+      ]
+    },
+    "p": {
+      "re": [
+        0.5000000000555143,
+        0.5000009999444857
+      ],
+      "im": [
+        0.0,
+        0.0
+      ]
+    },
+    "k": 1.0
+  }
+}

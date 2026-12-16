@@ -1,0 +1,41 @@
+{
+  "description": "exactly scipy.signal.sos2tf(sos), without zeros at the end of both b and a",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "sos": [
+      [
+        0.0,
+        1.0,
+        0.5,
+        1.0,
+        -0.5,
+        0.25
+      ],
+      [
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        -0.25,
+        0.0
+      ]
+    ]
+  },
+  "output": {
+    "b": [
+      0.0,
+      1.0,
+      1.5,
+      0.5
+    ],
+    "a": [
+      1.0,
+      -0.75,
+      0.375,
+      -0.0625
+    ]
+  }
+}
