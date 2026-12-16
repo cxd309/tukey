@@ -23,12 +23,13 @@ type tf2zpkVector struct {
 
 // The tf2zpk suites, measured on both architectures.
 // The SciPy side is the exact roots, each rounded once, as scipy.signal.tf2zpk loses digits on crowded roots,
-// 1.9e-3 off at worst, on butter8_low's zeros, and doesn't pad b and a to the same length.
+// 7.7e-3 off at worst, on butter8's zeros, drops leading values of b of 1e-14 or less,
+// and doesn't pad b and a to the same length.
 // ZPKFromBA rounds the exact roots too, so it's exact.
 //
 // MATLAB finds the same eigenvalues as SciPy, so it's only compared where the roots are well separated,
 // worst 6.8e-15, on ellip6's poles.
-// It's 6.6e-6 from exact on a triple root, and 3.4e-2 on butter8's zeros and 3.2e-2 on butter8_low's poles.
+// It's 6.6e-6 from exact on a triple root, and 1.1e-2 on butter8's zeros and 1.7e-2 on butter8_low's poles.
 // Tolerance: about 10 times the worst.
 var (
 	tf2zpkSciPySuite  = newSuite("ZPKFromBA", reference.SourceSciPy, "tf2zpk", tolerance(0), tf2zpkOutputs)

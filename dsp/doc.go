@@ -28,6 +28,8 @@
 //	FIRWin               firwin               fir1
 //	ZPK.BA               zpk2tf               zp2tf
 //	ZPK.SOS              zpk2sos              zp2sos
+//	ZPKFromBA            tf2zpk               tf2zpk
+//	Bilinear             bilinear             bilinear
 //
 // # Filtering and response
 //
@@ -126,6 +128,9 @@
 // Filter design and filtering:
 //   - (b, a) loses digits as the order rises or the band narrows,
 //     so use SOS, SOSFilter and SOSFiltFilt above order 4 or so
+//   - ZPKFromBA gives the exact roots of b and a, where SciPy's and MATLAB's tf2zpk lose digits on crowded or repeated ones,
+//     and pads the shorter of b and a with zeros at its end, same as MATLAB, where SciPy doesn't
+//   - Bilinear keeps every value of b, where SciPy drops leading ones of 1e-14 or less
 //   - Bessel's band edge is the -3 dB point by default, same as Butter's, where SciPy's default is BesselNormPhase
 //   - the order selections meet the passband edge, same as SciPy,
 //     and MatchStopband meets the stopband's, same as MATLAB's buttord and cheb2ord

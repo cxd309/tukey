@@ -152,26 +152,29 @@ The noise functions take a length `n` rather than sample times.
 
 ### Filter design
 
-| MATLAB                              | tukey                                                                                        |
-| ----------------------------------- | -------------------------------------------------------------------------------------------- |
-| `[b, a] = butter(n, Wn)`            | `f, err := dsp.Butter(n, dsp.Lowpass(Wn))`, then `b, a, err := f.BA()`                       |
-| `butter(n, Wn, 'high')`             | `dsp.Butter(n, dsp.Highpass(Wn))`                                                            |
-| `butter(n, [W1 W2])`                | `dsp.Butter(n, dsp.Bandpass(W1, W2))`                                                        |
-| `butter(n, [W1 W2], 'stop')`        | `dsp.Butter(n, dsp.Bandstop(W1, W2))`                                                        |
-| `[z, p, k] = butter(n, Wn)`         | `f, err := dsp.Butter(n, dsp.Lowpass(Wn))`, then `f.Zeros`, `f.Poles`, `f.Gain`              |
-| `[sos, g] = zp2sos(z, p, k)`        | `sos, err := f.SOS()`, with `g` already in the first section                                 |
-| `cheby1(n, Rp, Wn)`                 | `dsp.Cheby1(n, Rp, dsp.Lowpass(Wn))`                                                         |
-| `cheby2(n, Rs, Wn)`                 | `dsp.Cheby2(n, Rs, dsp.Lowpass(Wn))`                                                         |
-| `ellip(n, Rp, Rs, Wn)`              | `dsp.Ellip(n, Rp, Rs, dsp.Lowpass(Wn))`                                                      |
-| `besself(n, Wo)`, then `bilinear`   | `dsp.Bessel(n, dsp.Lowpass(Wn), dsp.BesselNormPhase())`, digital directly                    |
-| `[n, Wn] = buttord(Wp, Ws, Rp, Rs)` | `n, wn, err := dsp.ButterOrd(dsp.Lowpass(Wp), dsp.Lowpass(Ws), Rp, Rs, dsp.MatchStopband())` |
-| `cheb1ord(Wp, Ws, Rp, Rs)`          | `dsp.Cheby1Ord(pass, stop, Rp, Rs)`                                                          |
-| `cheb2ord(Wp, Ws, Rp, Rs)`          | `dsp.Cheby2Ord(pass, stop, Rp, Rs, dsp.MatchStopband())`                                     |
-| `ellipord(Wp, Ws, Rp, Rs)`          | `dsp.EllipOrd(pass, stop, Rp, Rs)`                                                           |
-| `[b, a] = iirnotch(w0, bw)`         | `f, err := dsp.IIRNotch(w0, w0/bw)`                                                          |
-| `[b, a] = iirpeak(w0, bw)`          | `f, err := dsp.IIRPeak(w0, w0/bw)`                                                           |
-| `b = fir1(n, Wn)`                   | `w, err := window.Hamming(n + 1)`, then `h, err := dsp.FIRWin(w, dsp.Lowpass(Wn))`           |
-| `b = fir1(n, Wn, w)`                | `h, err := dsp.FIRWin(w, dsp.Lowpass(Wn))`                                                   |
+| MATLAB                              | tukey                                                                                              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `[b, a] = butter(n, Wn)`            | `f, err := dsp.Butter(n, dsp.Lowpass(Wn))`, then `b, a, err := f.BA()`                             |
+| `butter(n, Wn, 'high')`             | `dsp.Butter(n, dsp.Highpass(Wn))`                                                                  |
+| `butter(n, [W1 W2])`                | `dsp.Butter(n, dsp.Bandpass(W1, W2))`                                                              |
+| `butter(n, [W1 W2], 'stop')`        | `dsp.Butter(n, dsp.Bandstop(W1, W2))`                                                              |
+| `[z, p, k] = butter(n, Wn)`         | `f, err := dsp.Butter(n, dsp.Lowpass(Wn))`, then `f.Zeros`, `f.Poles`, `f.Gain`                    |
+| `[sos, g] = zp2sos(z, p, k)`        | `sos, err := f.SOS()`, with `g` already in the first section                                       |
+| `cheby1(n, Rp, Wn)`                 | `dsp.Cheby1(n, Rp, dsp.Lowpass(Wn))`                                                               |
+| `cheby2(n, Rs, Wn)`                 | `dsp.Cheby2(n, Rs, dsp.Lowpass(Wn))`                                                               |
+| `ellip(n, Rp, Rs, Wn)`              | `dsp.Ellip(n, Rp, Rs, dsp.Lowpass(Wn))`                                                            |
+| `besself(n, Wo)`, then `bilinear`   | `dsp.Bessel(n, dsp.Lowpass(Wn), dsp.BesselNormPhase())`, digital directly                          |
+| `[n, Wn] = buttord(Wp, Ws, Rp, Rs)` | `n, wn, err := dsp.ButterOrd(dsp.Lowpass(Wp), dsp.Lowpass(Ws), Rp, Rs, dsp.MatchStopband())`       |
+| `cheb1ord(Wp, Ws, Rp, Rs)`          | `dsp.Cheby1Ord(pass, stop, Rp, Rs)`                                                                |
+| `cheb2ord(Wp, Ws, Rp, Rs)`          | `dsp.Cheby2Ord(pass, stop, Rp, Rs, dsp.MatchStopband())`                                           |
+| `ellipord(Wp, Ws, Rp, Rs)`          | `dsp.EllipOrd(pass, stop, Rp, Rs)`                                                                 |
+| `[b, a] = iirnotch(w0, bw)`         | `f, err := dsp.IIRNotch(w0, w0/bw)`                                                                |
+| `[b, a] = iirpeak(w0, bw)`          | `f, err := dsp.IIRPeak(w0, w0/bw)`                                                                 |
+| `b = fir1(n, Wn)`                   | `w, err := window.Hamming(n + 1)`, then `h, err := dsp.FIRWin(w, dsp.Lowpass(Wn))`                 |
+| `b = fir1(n, Wn, w)`                | `h, err := dsp.FIRWin(w, dsp.Lowpass(Wn))`                                                         |
+| `[z, p, k] = tf2zpk(b, a)`          | `f, err := dsp.ZPKFromBA(b, a)`, then `f.Zeros`, `f.Poles`, `f.Gain`                               |
+| `[sos, g] = tf2sos(b, a)`           | `f, err := dsp.ZPKFromBA(b, a)`, then `sos, err := f.SOS()`, with `g` already in the first section |
+| `[bz, az] = bilinear(b, a, fs)`     | `bz, az, err := dsp.Bilinear(b, a, fs)`                                                            |
 
 #### Differences to note:
 
@@ -188,6 +191,12 @@ The noise functions take a length `n` rather than sample times.
 - `IIRNotch` and `IIRPeak` take the quality factor q, where MATLAB takes the bandwidth, w0/q.
 - `FIRWin` takes the window itself, whose length is the number of taps, where `fir1` takes the order, one less.
   A highpass or bandstop needs an odd number of taps.
+- `Bilinear` takes only (b, a), where `bilinear` also takes zeros, poles and gain, or state space.
+  It doesn't prewarp, so there's no equivalent of `bilinear`'s `fp`.
+  b can have a higher degree than a, which `bilinear` doesn't allow.
+- `ZPKFromBA` gives the exact roots of b and a, where `tf2zpk` loses digits where roots are crowded or repeated.
+  It takes longer, a millisecond or two at order 8 and a few hundered at order 100.
+  It returns an error for a `b(1)` of 0, which is a delay.
 
 ### Filtering and response
 

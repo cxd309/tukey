@@ -146,6 +146,9 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 | `firwin(n, Wn, scale=False)`            | `dsp.FIRWin(w, dsp.Lowpass(Wn), dsp.FIRNoScale())`                              |
 | `zpk2tf(z, p, k)`                       | `b, a, err := f.BA()`                                                           |
 | `zpk2sos(z, p, k)`                      | `sos, err := f.SOS()`                                                           |
+| `tf2zpk(b, a)`                          | `f, err := dsp.ZPKFromBA(b, a)`, then `f.Zeros`, `f.Poles`, `f.Gain`            |
+| `tf2sos(b, a)`                          | `f, err := dsp.ZPKFromBA(b, a)`, then `sos, err := f.SOS()`                     |
+| `bilinear(b, a, fs)`                    | `bz, az, err := dsp.Bilinear(b, a, fs)`                                         |
 
 #### Differences to note:
 
@@ -156,7 +159,14 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 - `FIRWin` takes the window itself, whose length is the number of taps, where `firwin` takes the number and a window name.
   A highpass or bandstop needs an odd number of taps.
 - The order selections' bandstop edges are exact, where SciPy's come from a numerical minimiser, good to about 1e-5.
-- Analog designs, `analog=True`, aren't supported.
+- Analog designs, `analog=True`, aren't supported, but `Bilinear` converts an analog (b, a) from elsewhere to digital.
+- `Bilinear` keeps every value of b, where `bilinear` drops leading ones of 1e-14 or less.
+  `fs` has no default, where `bilinear`'s is 1.
+- `ZPKFromBA` gives the exact roots of b and a, where `tf2zpk` loses digits where roots are crowded or repeated,
+  and drops leading values of b of 1e-14 or less.
+  It takes longer, a millisecond or two at order 8 and a few tenths of a second at order 100.
+- `ZPKFromBA` pads the shorter of b and a with zeros at its end, as both are in powers of z^-1, where `tf2zpk` doesn't.
+  It returns an error for a `b[0]` of 0, which is a delay.
 
 ### Filtering and response
 

@@ -134,26 +134,31 @@ MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 
 
 ### Filter design
 
-| Function              | Against SciPy | Against MATLAB                  |
-| --------------------- | ------------- | ------------------------------- |
-| `Butter`              | 7.6e-15       | 1.2e-13                         |
-| `Butter`, as sections | 7.3e-15       | not compared                    |
-| `Cheby1`              | 6.8e-15       | 6.8e-13                         |
-| `Cheby1`, as sections | 6.8e-15       | not compared                    |
-| `Cheby2`              | 5.7e-14       | 1.8e-14                         |
-| `Cheby2`, as sections | 5.7e-14       | not compared                    |
-| `Ellip`               | 3.9e-15 *     | 9.9e-9                          |
-| `Ellip`, as sections  | 3.0e-15 *     | not compared                    |
-| `Bessel`              | 6.7e-15 *     | 1.6e-13, with `BesselNormPhase` |
-| `Bessel`, as sections | 6.7e-15 *     | not compared                    |
-| `ButterOrd`           | 4.2e-16 *     | 3.9e-16, with `MatchStopband`   |
-| `Cheby1Ord`           | 2.9e-16 *     | 1.8e-16                         |
-| `Cheby2Ord`           | 3.9e-16 *     | 2.2e-16, with `MatchStopband`   |
-| `EllipOrd`            | 7.5e-16 *     | 1.8e-16                         |
-| `IIRNotch`            | 4.7e-16 *     | 3.8e-16                         |
-| `IIRPeak`             | 4.7e-16 *     | 6.1e-13                         |
-| `FIRWin`              | 3.5e-16 *     | 3.2e-15                         |
-| `ZPK.SOS`             | 1.1e-16       | not compared                    |
+| Function              | Against SciPy | Against MATLAB                    |
+| --------------------- | ------------- | --------------------------------- |
+| `Butter`              | 7.6e-15       | 1.2e-13                           |
+| `Butter`, as sections | 7.3e-15       | not compared                      |
+| `Cheby1`              | 6.8e-15       | 6.8e-13                           |
+| `Cheby1`, as sections | 6.8e-15       | not compared                      |
+| `Cheby2`              | 5.7e-14       | 1.8e-14                           |
+| `Cheby2`, as sections | 5.7e-14       | not compared                      |
+| `Ellip`               | 3.9e-15 *     | 9.9e-9                            |
+| `Ellip`, as sections  | 3.0e-15 *     | not compared                      |
+| `Bessel`              | 6.7e-15 *     | 1.6e-13, with `BesselNormPhase`   |
+| `Bessel`, as sections | 6.7e-15 *     | not compared                      |
+| `ButterOrd`           | 4.2e-16 *     | 3.9e-16, with `MatchStopband`     |
+| `Cheby1Ord`           | 2.9e-16 *     | 1.8e-16                           |
+| `Cheby2Ord`           | 3.9e-16 *     | 2.2e-16, with `MatchStopband`     |
+| `EllipOrd`            | 7.5e-16 *     | 1.8e-16                           |
+| `IIRNotch`            | 4.7e-16 *     | 3.8e-16                           |
+| `IIRPeak`             | 4.7e-16 *     | 6.1e-13                           |
+| `FIRWin`              | 3.5e-16 *     | 3.2e-15                           |
+| `ZPK.SOS`             | 1.1e-16       | not compared                      |
+| `ZPKFromBA`           | exact *       | 6.8e-15                           |
+| `Bilinear`            | 1.9e-16 *     | 4.8e-15, and 3.8e-11 at a small b |
+
+`ZPKFromBA` finds the exact roots of the b and a it's given, but can't recover digits they've already lost.
+`butter(8, 0.01)`'s (b, a) is itself 0.9% off the design in its passband, so where there's a choice, design as a ZPK.
 
 ### Filtering and response
 
@@ -277,6 +282,11 @@ These are why some comparisons are against the exact answer.
 
 - `ellip` is off by 1.5e-13, `bessel` by 2.7e-14, and `firwin` by 3.0e-15.
 - `iirpeak` forms its gain as 1 - 1/(1 + β), which cancels for a narrow bandwidth, off by 6.1e-13 at w0 = 0.002, Q = 30.
+- `bilinear` and `tf2zpk` drop leading values of b of 1e-14 or less.
+  For a 2 Hz 4th-order Butterworth at 48 kHz, `bilinear` keeps 1 value of 5, which makes the gain 16 times too small,
+  and for `butter(8, 0.01)`, `tf2zpk` loses a zero and gives 8 times the gain.
+- `tf2zpk` finds roots as eigenvalues, which lose digits where they're crowded or repeated:
+  3.3e-6 off at a triple zero, and 7.7e-3 at the eight zeros of `butter(8, 0.3)`.
 - The four order selections find a bandstop's edges with a numerical minimiser, good to about 1e-5.
 - `group_delay` gives 0 at a zero on the unit circle, and is 3% off for `butter(8, 0.01)`.
 - `savgol_filter` fits raw powers of the positions by `lstsq`, 1e-12 off at n = 21, and wrong by 21% at n = 101, degree 10.
@@ -296,6 +306,10 @@ These set the larger figures against MATLAB.
 - `ellip` forms 1 - k1² for the specification's small modulus k1 and loses its digits, 9.9e-9 from the exact design.
 - `iirpeak` forms its gain the same way as SciPy, 6.1e-13 off.
 - `cheby1` differs from SciPy by as much as from tukey.
+- `bilinear` goes through state space and finds b as a difference, which cancels when b is small:
+  3.8e-11 off for a 4th-order Butterworth bandpass, and 3.5 times b's own size for the 2 Hz lowpass at 48 kHz.
+- `tf2zpk` finds roots as eigenvalues, the same as SciPy's:
+  6.6e-6 off at a triple zero, and 1.7e-2 at the poles of `butter(8, 0.01)`.
 - `grpdelay` loses digits near poles and zeros crowded against the unit circle:
   3.2e-11 at worst on (b, a), 2.2e-5 on the two very low cutoff filters, and 5.7e-9 on `butter(8, 0.01)`'s sections.
 - `xcorr` works by FFT, so it's 2.4e-4 off the exact answer on small outputs beside large ones,
@@ -323,6 +337,9 @@ These set the larger figures against MATLAB.
   a bandstop's edges from `cheb1ord` and `ellipord`, which are returned unmoved, and a bandpass's from `cheb2ord`.
 - MATLAB's `grpdelay` on `butter(8, 0.01)`'s (b, a), which is 7.3% off.
 - MATLAB's `medfilt1` at a midpoint of two subnormals, and `sgolayfilt` at n = 101, degree 10, which are in a suite of their own.
+- `Bilinear` against MATLAB for the 2 Hz lowpass at 48 kHz, for a b of higher degree than a, which `bilinear` doesn't allow,
+  and for a plain gain, which it reads as zeros and poles.
+- `ZPKFromBA` against MATLAB where roots are crowded or repeated, as `tf2zpk` loses digits there.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
 - `TrimMean` against MATLAB with NaN, which `trimmean` ignores where tukey gives NaN,
   and cutting half from each end, which `trimmean` doesn't allow.
