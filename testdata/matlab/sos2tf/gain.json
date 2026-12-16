@@ -1,0 +1,12 @@
+{"description": "sos2tf(sos)", "versions": {"matlab":"25.1.0.2973910 (R2025a) Update 1","signal":"25.1"}, "params": {
+    "sos": [
+      [
+        3.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    ]
+  }, "output": {"b": [3, 0, 0], "a": [1, 0, 0]}}

@@ -1,0 +1,30 @@
+{
+  "description": "exactly scipy.signal.sos2zpk(sos), without zeros and poles at 0 that cancel",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "sos": [
+      [
+        3.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "output": {
+    "z": {
+      "re": [],
+      "im": []
+    },
+    "p": {
+      "re": [],
+      "im": []
+    },
+    "k": 3.0
+  }
+}

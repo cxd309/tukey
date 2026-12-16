@@ -2,13 +2,14 @@ function g = design()
     % DESIGN Filter design: butter, cheby1, cheby2, ellip and bessel, the
     % order selections buttord, cheb1ord, cheb2ord and ellipord, fir1,
     % iirnotch and iirpeak, which are in the DSP System Toolbox,
-    % bilinear, and tf2zpk.
+    % bilinear, tf2zpk, sos2zp and sos2tf.
     %
     % Not reproduced: zpk2sos, as zp2sos factorises differently (the same
     % filter in different sections).
     categories = {"butter", "cheby1", "cheby2", "ellip", "bessel", ...
                   "buttord", "cheb1ord", "cheb2ord", "ellipord", "firwin", ...
-                  "iirnotch", "iirpeak", "bilinear", "tf2zpk"};
+                  "iirnotch", "iirpeak", "bilinear", "tf2zpk", ...
+                  "sos2zpk", "sos2tf"};
     runs = {@butterVector, @cheby1Vector, @cheby2Vector, @ellipVector, ...
             @besselVector, ...
             @(params) ordVector(@buttord, "buttord", params), ...
@@ -18,7 +19,7 @@ function g = design()
             @firwinVector, ...
             @(params) notchVector(@iirnotch, "iirnotch", params), ...
             @(params) notchVector(@iirpeak, "iirpeak", params), ...
-            @bilinearVector, @tf2zpkVector};
+            @bilinearVector, @tf2zpkVector, @sos2zpkVector, @sos2tfVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -162,4 +163,17 @@ function [output, description] = tf2zpkVector(params)
     output = struct("z", encode.complex(z), "p", encode.complex(p), ...
                     "k", sprintf("%.17g", k));
     description = "tf2zpk(b, a)";
+end
+
+function [output, description] = sos2zpkVector(params)
+    [z, p, k] = sos2zp(params.sos);
+    output = struct("z", encode.complex(z), "p", encode.complex(p), ...
+                    "k", sprintf("%.17g", k));
+    description = "sos2zp(sos)";
+end
+
+function [output, description] = sos2tfVector(params)
+    [b, a] = sos2tf(params.sos);
+    output = struct("b", encode.vec(b), "a", encode.vec(a));
+    description = "sos2tf(sos)";
 end
