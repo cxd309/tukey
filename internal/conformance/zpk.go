@@ -14,11 +14,13 @@ type tf2zpkVector struct {
 		B []float64 `json:"b"`
 		A []float64 `json:"a"`
 	} `json:"params"`
-	Output struct {
-		Z reference.Complex `json:"z"`
-		P reference.Complex `json:"p"`
-		K float64           `json:"k"`
-	} `json:"output"`
+	Output zpkOutput `json:"output"`
+}
+
+type zpkOutput struct {
+	Z reference.Complex `json:"z"`
+	P reference.Complex `json:"p"`
+	K float64           `json:"k"`
 }
 
 // The tf2zpk suites, measured on both architectures.
@@ -49,20 +51,32 @@ var tf2zpkCrowded = []string{
 	"repeated.json",
 }
 
-// tf2zpkOutputs pairs dsp.ZPKFromBA's zeros, poles and gain with a vector's, each root against the nearest.
+// tf2zpkOutputs pairs dsp.ZPKFromBA's zeros, poles and gain with a vector's.
 func tf2zpkOutputs(v tf2zpkVector) (outputs []Output, err error) {
 	f, err := dsp.ZPKFromBA(v.Params.B, v.Params.A)
 	if err != nil {
 		return nil, err
 	}
-	zeros, err := v.Output.Z.Values()
+	zeros, poles, err := v.Output.roots()
 	if err != nil {
 		return nil, err
 	}
-	poles, err := v.Output.P.Values()
-	if err != nil {
-		return nil, err
+	return zpkOutputs(f, zeros, poles, v.Output.K)
+}
+
+// roots is the vector's zeros and poles.
+func (o zpkOutput) roots() (zeros, poles []complex128, err error) {
+	if zeros, err = o.Z.Values(); err != nil {
+		return nil, nil, err
 	}
+	if poles, err = o.P.Values(); err != nil {
+		return nil, nil, err
+	}
+	return
+}
+
+// zpkOutputs pairs f with the zeros, poles and gain wanted, each root against the nearest.
+func zpkOutputs(f dsp.ZPK, zeros, poles []complex128, gain float64) (outputs []Output, err error) {
 	gotZeros, err := nearestRoots(f.Zeros, zeros)
 	if err != nil {
 		return nil, fmt.Errorf("zeros: %w", err)
@@ -74,7 +88,7 @@ func tf2zpkOutputs(v tf2zpkVector) (outputs []Output, err error) {
 	outputs = []Output{
 		{Name: "z", GotComplex: gotZeros, WantComplex: zeros},
 		{Name: "p", GotComplex: gotPoles, WantComplex: poles},
-		{Name: "k", Got: []float64{f.Gain}, Want: []float64{v.Output.K}},
+		{Name: "k", Got: []float64{f.Gain}, Want: []float64{gain}},
 	}
 	return
 }

@@ -25,11 +25,7 @@ func Roots(c []float64) (roots []complex128) {
 		roots = append(roots, 0)
 		n--
 	}
-	exact := make(ratPoly, n)
-	for i := range exact {
-		exact[i] = new(big.Rat).SetFloat64(c[i])
-	}
-	for i, factor := range exact.squareFree() {
+	for i, factor := range newRatPoly(c[:n]).squareFree() {
 		for _, r := range factor.simpleRoots() {
 			roots = append(roots, slices.Repeat([]complex128{r}, i+1)...)
 		}

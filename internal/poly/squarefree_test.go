@@ -17,23 +17,6 @@ func rationals(c ...int64) (p ratPoly) {
 	return
 }
 
-// times is p·q.
-func (p ratPoly) times(q ratPoly) (product ratPoly) {
-	if len(p) == 0 || len(q) == 0 {
-		return nil
-	}
-	product = make(ratPoly, len(p)+len(q)-1)
-	for i := range product {
-		product[i] = new(big.Rat)
-	}
-	for i := range p {
-		for j := range q {
-			product[i+j].Add(product[i+j], new(big.Rat).Mul(p[i], q[j]))
-		}
-	}
-	return
-}
-
 func assertSamePoly(t *testing.T, want, got ratPoly, name string) {
 	t.Helper()
 	require.Len(t, got, len(want), name)
