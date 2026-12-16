@@ -66,6 +66,10 @@ f, err = dsp.Ellip(order, 0.5, 60, band)
 f, err = dsp.ZPKFromBA(b, a)
 sos, err = f.SOS()
 
+// and back, e.g. to see whether sections from elsewhere are stable, or for a tool that takes only (b, a)
+f, err = sos.ZPK()
+b, a, err = sos.BA()
+
 y, err = dsp.MedFilt(x, 5)          // spikes removed, steps kept
 y, err = dsp.SavGolFilter(x, 21, 3) // noise smoothed, peaks kept
 y, err = dsp.MovMean(x, 250)        // a moving average, as fast for long windows as for short ones

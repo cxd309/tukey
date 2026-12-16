@@ -148,6 +148,8 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 | `zpk2sos(z, p, k)`                      | `sos, err := f.SOS()`                                                           |
 | `tf2zpk(b, a)`                          | `f, err := dsp.ZPKFromBA(b, a)`, then `f.Zeros`, `f.Poles`, `f.Gain`            |
 | `tf2sos(b, a)`                          | `f, err := dsp.ZPKFromBA(b, a)`, then `sos, err := f.SOS()`                     |
+| `sos2zpk(sos)`                          | `f, err := sos.ZPK()`                                                           |
+| `sos2tf(sos)`                           | `b, a, err := sos.BA()`                                                         |
 | `bilinear(b, a, fs)`                    | `bz, az, err := dsp.Bilinear(b, a, fs)`                                         |
 
 #### Differences to note:
@@ -167,6 +169,11 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
   It takes longer, a millisecond or two at order 8 and a few tenths of a second at order 100.
 - `ZPKFromBA` pads the shorter of b and a with zeros at its end, as both are in powers of z^-1, where `tf2zpk` doesn't.
   It returns an error for a `b[0]` of 0, which is a delay.
+- `sos.ZPK()` and `sos.BA()` leave out the zero and pole at 0 that a first-order section adds, as they cancel,
+  so a 3rd-order filter gives 3 zeros, 3 poles and 4 coefficients, where `sos2zpk` and `sos2tf` give 4, 4 and 5.
+- `sos.ZPK()` keeps every zero, where `sos2zpk` moves them to 0 in a section whose `b0` is 1e-14 or less.
+  It returns an error for a `b0` of 0, which is a delay.
+- `sos.BA()` keeps a delay, where `sos2tf` drops it.
 
 ### Filtering and response
 

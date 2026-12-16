@@ -174,6 +174,8 @@ The noise functions take a length `n` rather than sample times.
 | `b = fir1(n, Wn, w)`                | `h, err := dsp.FIRWin(w, dsp.Lowpass(Wn))`                                                         |
 | `[z, p, k] = tf2zpk(b, a)`          | `f, err := dsp.ZPKFromBA(b, a)`, then `f.Zeros`, `f.Poles`, `f.Gain`                               |
 | `[sos, g] = tf2sos(b, a)`           | `f, err := dsp.ZPKFromBA(b, a)`, then `sos, err := f.SOS()`, with `g` already in the first section |
+| `[z, p, k] = sos2zp(sos)`           | `f, err := sos.ZPK()`                                                                              |
+| `[b, a] = sos2tf(sos)`              | `b, a, err := sos.BA()`                                                                            |
 | `[bz, az] = bilinear(b, a, fs)`     | `bz, az, err := dsp.Bilinear(b, a, fs)`                                                            |
 
 #### Differences to note:
@@ -197,6 +199,10 @@ The noise functions take a length `n` rather than sample times.
 - `ZPKFromBA` gives the exact roots of b and a, where `tf2zpk` loses digits where roots are crowded or repeated.
   It takes longer, a millisecond or two at order 8 and a few hundered at order 100.
   It returns an error for a `b(1)` of 0, which is a delay.
+- `sos.ZPK()` and `sos.BA()` leave out zeros and poles at 0 that cancel, such as those a first-order section adds.
+  `sos2zp` keeps them if there's more than one section, and `sos2tf` if there's only one.
+  `sos.ZPK()` returns an error for a section with a `b0` of 0, which is a delay.
+- `sos.ZPK()` and `sos.BA()` take no separate gain, so multiply the first section's b by `g` if there is one.
 
 ### Filtering and response
 

@@ -155,6 +155,8 @@ MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 
 | `FIRWin`              | 3.5e-16 *     | 3.2e-15                           |
 | `ZPK.SOS`             | 1.1e-16       | not compared                      |
 | `ZPKFromBA`           | exact *       | 6.8e-15                           |
+| `SOS.ZPK`             | exact *       | 1.5e-14                           |
+| `SOS.BA`              | exact *       | 3.9e-14                           |
 | `Bilinear`            | 1.9e-16 *     | 4.8e-15, and 3.8e-11 at a small b |
 
 `ZPKFromBA` finds the exact roots of the b and a it's given, but can't recover digits they've already lost.
@@ -287,6 +289,9 @@ These are why some comparisons are against the exact answer.
   and for `butter(8, 0.01)`, `tf2zpk` loses a zero and gives 8 times the gain.
 - `tf2zpk` finds roots as eigenvalues, which lose digits where they're crowded or repeated:
   3.3e-6 off at a triple zero, and 7.7e-3 at the eight zeros of `butter(8, 0.3)`.
+- `sos2zpk` converts each section with `tf2zpk`, so it's 6.7e-9 off at a double zero,
+  and gives two of the eight zeros of `butter(8, 0.01)` as 0 rather than -1, as its first section's b is about 3e-15.
+- `sos2tf` drops zeros at the start of b, so a section with a `b0` of 0 loses its delay.
 - The four order selections find a bandstop's edges with a numerical minimiser, good to about 1e-5.
 - `group_delay` gives 0 at a zero on the unit circle, and is 3% off for `butter(8, 0.01)`.
 - `savgol_filter` fits raw powers of the positions by `lstsq`, 1e-12 off at n = 21, and wrong by 21% at n = 101, degree 10.
