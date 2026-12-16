@@ -108,3 +108,54 @@ func TestQuoRem(t *testing.T) {
 		assert.Empty(t, p.sub(q.times(quotient)).sub(remainder))
 	}
 }
+
+// Modulo a prime, c and c′ share a factor exactly when their greatest common divisor says so.
+func TestMayRepeatAgreesWithGCD(t *testing.T) {
+	rng := rand.New(rand.NewSource(2))
+	repeats := 0
+	for i := range 2000 {
+		p := rationals(1 + rng.Int63n(3))
+		for range 1 + rng.Intn(6) {
+			p = append(p, big.NewRat(rng.Int63n(7)-3, 1<<rng.Intn(3)))
+		}
+		if i%2 == 0 { // give it a repeated root
+			twice := rationals(1+rng.Int63n(3), rng.Int63n(7)-3)
+			p = p.times(twice).times(twice)
+		}
+		want := len(gcd(p, p.derivative())) > 1
+		require.Equal(t, want, p.mayRepeat(), "%v", p)
+		if want {
+			repeats++
+		}
+	}
+	assert.Greater(t, repeats, 900) // enough of each
+	assert.Less(t, repeats, 1100)
+}
+
+// Where the prime itself gets in the way, the answer is that c may repeat, and squareFree still gets it right.
+func TestMayRepeatIsTrueWhenUnsure(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    ratPoly
+	}{
+		{"a first coefficient that becomes 0", rationals(prime, 1, 1)},
+		{"a denominator with no inverse", ratPoly{big.NewRat(1, 1), big.NewRat(1, prime), big.NewRat(1, 1)}},
+		{"roots that are only equal modulo the prime", rationals(1, prime, 0)}, // 0 and -prime
+	} {
+		assert.True(t, c.p.mayRepeat(), c.name)
+		factors := c.p.squareFree()
+		require.Len(t, factors, 1, c.name)
+		assertSamePoly(t, c.p, factors[0], c.name)
+	}
+}
+
+func TestMulModPrime(t *testing.T) {
+	assert.Equal(t, uint64(1), mulModPrime(prime-1, prime-1)) // (-1)²
+	rng := rand.New(rand.NewSource(3))
+	for range 100 {
+		x, y := rng.Int63n(prime), rng.Int63n(prime)
+		want := new(big.Int).Mul(big.NewInt(x), big.NewInt(y))
+		want.Mod(want, big.NewInt(prime))
+		assert.Equal(t, want.Uint64(), mulModPrime(uint64(x), uint64(y)))
+	}
+}

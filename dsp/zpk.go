@@ -30,7 +30,7 @@ type ZPK struct {
 //
 // Each zero and pole is the exact root of b or a, rounded once, however crowded or repeated.
 // It can't recover digits b and a have already lost, so where there's a choice, design as a ZPK.
-// The time rises steeply with order: a few milliseconds at order 8, but seconds at order 100.
+// The time rises with order: a millisecond or two at order 8, and a few hundred milliseconds at order 100.
 //
 // b and a are in powers of z^-1, same as for Filter, so if one is shorter it's padded with zeros at its end,
 // which gives the filter zeros or poles at 0.
