@@ -98,3 +98,91 @@ func TestZPKRejectsNonFinite(t *testing.T) {
 		assert.ErrorIs(t, err, ErrInvalidZPK, "SOS, %s", name)
 	}
 }
+
+// b and a are the form Filter takes, so the sections filter the same,
+// whichever of b and a is the longer.
+func TestZPKFromBAFiltersTheSame(t *testing.T) {
+	x := make([]float64, 50)
+	for i := range x {
+		x[i] = math.Sin(float64(i*i) / 10)
+	}
+	for _, c := range []struct {
+		name string
+		b, a []float64
+	}{
+		{"same length", []float64{2, 1, -1}, []float64{4, -1, -0.5}},
+		{"b shorter", []float64{1}, []float64{1, -0.5, 0.25}},
+		{"a shorter", []float64{1, -3, 2, 0.25}, []float64{2, -1}},
+		{"FIR", []float64{0.25, 0.5, 0.25}, []float64{1}},
+		{"gain", []float64{3}, []float64{2}},
+		{"zeros at the end of both", []float64{1, 2, 0, 0}, []float64{1, -0.5, 0.06, 0}},
+	} {
+		f, err := ZPKFromBA(c.b, c.a)
+		require.NoError(t, err, c.name)
+		assert.Len(t, f.Zeros, len(f.Poles), c.name)
+		sos, err := f.SOS()
+		require.NoError(t, err, c.name)
+		got, err := SOSFilter(sos, x)
+		require.NoError(t, err, c.name)
+		want, err := Filter(c.b, c.a, x)
+		require.NoError(t, err, c.name)
+		assert.InDeltaSlice(t, want, got, 1e-14, c.name)
+	}
+}
+
+// A design's (b, a) converts to the zeros, poles and gain of those coefficients, so BA gives them back,
+// even where the poles are crowded.
+func TestZPKFromBAGivesBackBA(t *testing.T) {
+	for _, c := range []struct {
+		order int
+		band  Band
+	}{
+		{1, Highpass(0.3)},
+		{4, Lowpass(0.3)},
+		{8, Lowpass(0.01)},
+		{4, Bandpass(0.30, 0.31)},
+		{3, Bandstop(0.2, 0.5)},
+	} {
+		design, err := Butter(c.order, c.band)
+		require.NoError(t, err)
+		b, a, err := design.BA()
+		require.NoError(t, err)
+		f, err := ZPKFromBA(b, a)
+		require.NoError(t, err)
+		gotB, gotA, err := f.BA()
+		require.NoError(t, err)
+		tol := reference.Tolerance{Scaled: 1e-14}
+		reference.AssertClose(t, "b", gotB, b, tol)
+		reference.AssertClose(t, "a", gotA, a, tol)
+	}
+}
+
+func TestZPKFromBALeavesInputsUnmodified(t *testing.T) {
+	b, a := []float64{1, 2, 0}, []float64{2, -1}
+	_, err := ZPKFromBA(b, a)
+	require.NoError(t, err)
+	assert.Equal(t, []float64{1, 2, 0}, b)
+	assert.Equal(t, []float64{2, -1}, a)
+}
+
+func TestZPKFromBAInvalid(t *testing.T) {
+	one := []float64{1}
+	for _, c := range []struct {
+		name string
+		b, a []float64
+	}{
+		{"empty b", nil, one},
+		{"empty a", one, nil},
+		{"a[0] of 0", one, []float64{0, 1}},
+		{"b[0] of 0, a delay", []float64{0, 1}, one},
+		{"b all 0", []float64{0, 0}, one},
+		{"NaN in b", []float64{1, math.NaN()}, one},
+		{"infinity in a", one, []float64{1, math.Inf(1)}},
+		{"a pole too large", one, []float64{1e-300, 1e300}},
+		{"a gain too large", []float64{1e300}, []float64{1e-300}},
+	} {
+		f, err := ZPKFromBA(c.b, c.a)
+		assert.ErrorIs(t, err, ErrInvalidCoefficients, c.name)
+		assert.Equal(t, ZPK{}, f, c.name)
+	}
+}

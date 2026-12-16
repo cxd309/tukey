@@ -21,6 +21,55 @@ type ZPK struct {
 	Gain  float64      // dimensionless
 }
 
+// ZPKFromBA returns the zeros, poles and gain of a digital filter given as transfer-function coefficients, b over a.
+// It's for coefficients from elsewhere, whose SOS is then better to filter with than b and a:
+//
+//	f, err := dsp.ZPKFromBA(b, a)
+//	sos, err := f.SOS()
+//	y, err := dsp.SOSFilter(sos, x)
+//
+// Each zero and pole is the exact root of b or a, rounded once, however crowded or repeated.
+// It can't recover digits b and a have already lost, so where there's a choice, design as a ZPK.
+// The time rises steeply with order: a few milliseconds at order 8, but seconds at order 100.
+//
+// b and a are in powers of z^-1, same as for Filter, so if one is shorter it's padded with zeros at its end,
+// which gives the filter zeros or poles at 0.
+//
+// Units: b and a are dimensionless
+//
+// Returns: ErrInvalidCoefficients for an empty b or a, an a[0] or b[0] of 0, a NaN or infinite coefficient,
+// or a zero, pole or gain too large for a float64.
+// A b[0] of 0 is a delay, which a ZPK can't hold, so remove b's leading zeros and delay the output instead.
+//
+// Equivalent to:
+//   - scipy.signal.tf2zpk(b, a), for a b and a of the same length, as SciPy doesn't pad
+//   - matlab tf2zpk(b, a)
+func ZPKFromBA(b, a []float64) (f ZPK, err error) {
+	if err = validateCoefficients(b, a); err != nil {
+		return f, err
+	}
+	if b[0] == 0 {
+		return f, fmt.Errorf("%w: b[0] must be non-zero, as a ZPK can't hold a delay", ErrInvalidCoefficients)
+	}
+	n := max(len(b), len(a))
+	b, a = padEnd(b, n), padEnd(a, n)
+	for b[n-1] == 0 && a[n-1] == 0 { // a zero and a pole at 0, which cancel
+		n--
+	}
+	f = ZPK{Zeros: poly.Roots(b[:n]), Poles: poly.Roots(a[:n]), Gain: b[0] / a[0]}
+	if err = f.validate(); err != nil {
+		return ZPK{}, fmt.Errorf("%w: %v", ErrInvalidCoefficients, err)
+	}
+	return
+}
+
+// padEnd is a copy of c with zeros added at its end, to length n.
+func padEnd(c []float64, n int) (padded []float64) {
+	padded = make([]float64, n)
+	copy(padded, c)
+	return
+}
+
 // BA returns the filter's transfer-function coefficients, b over a, from its zeros and poles,
 // with a[0] = 1.
 // As the order rises or the band narrows, b and a lose digits, and SOS keeps them.

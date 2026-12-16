@@ -70,7 +70,7 @@ const (
 	UnitHalfPower
 )
 
-// besselStepLimit is how small Aberth's and Newton's last steps must be, relative to their root:
+// besselStepLimit is how small Newton's last steps must be, relative to their root:
 // far below float64's precision, so the result rounds the same as the exact root.
 const besselStepLimit = 0x1p-80
 
@@ -137,29 +137,10 @@ func (b besselSolver) roots() (z []*bigComplex) {
 		z[k] = b.complex(cmplx.Rect(radius, 2*math.Pi*float64(k)/n+0.4))
 	}
 
-	one := b.complex(1)
-	sum, t, step := b.complex(0), b.complex(0), b.complex(0)
-	for range besselMaxIterations {
-		largest := 0.0
-		for k := range z {
-			p, dp := b.theta(z[k])
-			ratio := b.complex(0).quo(p, dp)
-			// step = ratio/(1 - ratio·Σ_(j≠k) 1/(z_k - z_j))
-			sum.set(b.complex(0))
-			for j := range z {
-				if j != k {
-					sum.add(sum, t.quo(one, t.sub(z[k], z[j])))
-				}
-			}
-			step.quo(ratio, t.sub(one, t.mul(ratio, sum)))
-			z[k].sub(z[k], step)
-			largest = max(largest, cmplx.Abs(step.complex128())/cmplx.Abs(z[k].complex128()))
-		}
-		if largest < besselStepLimit {
-			return
-		}
+	if !aberth(z, b.theta, b.prec, besselMaxIterations) {
+		panic(fmt.Sprintf("poly: reverse Bessel roots of order %d didn't converge", b.order))
 	}
-	panic(fmt.Sprintf("poly: reverse Bessel roots of order %d didn't converge", b.order))
+	return
 }
 
 // nthRoot is x^(1/N), by Newton's method from its float64 estimate.
@@ -218,76 +199,11 @@ func (b besselSolver) absSq(z *bigComplex) (x *big.Float) {
 
 // complex is c at the working precision.
 func (b besselSolver) complex(c complex128) (z *bigComplex) {
-	z = &bigComplex{}
-	z.re.SetPrec(b.prec).SetFloat64(real(c))
-	z.im.SetPrec(b.prec).SetFloat64(imag(c))
-	return
+	return newBigComplex(c, b.prec)
 }
 
 // lgamma is ln Γ(x), for x > 0.
 func lgamma(x float64) (y float64) {
 	y, _ = math.Lgamma(x)
 	return
-}
-
-// bigComplex is a complex number of big.Floats.
-// Each method sets z to its result and returns it, and z may be an argument, same as for big.Float.
-type bigComplex struct {
-	re, im big.Float
-}
-
-func (z *bigComplex) set(x *bigComplex) *bigComplex {
-	z.re.Set(&x.re)
-	z.im.Set(&x.im)
-	return z
-}
-
-func (z *bigComplex) add(x, y *bigComplex) *bigComplex {
-	z.re.Add(&x.re, &y.re)
-	z.im.Add(&x.im, &y.im)
-	return z
-}
-
-func (z *bigComplex) sub(x, y *bigComplex) *bigComplex {
-	z.re.Sub(&x.re, &y.re)
-	z.im.Sub(&x.im, &y.im)
-	return z
-}
-
-func (z *bigComplex) mul(x, y *bigComplex) *bigComplex {
-	prec := max(z.re.Prec(), x.re.Prec())
-	var rr, ii, ri, ir big.Float
-	rr.SetPrec(prec).Mul(&x.re, &y.re)
-	ii.SetPrec(prec).Mul(&x.im, &y.im)
-	ri.SetPrec(prec).Mul(&x.re, &y.im)
-	ir.SetPrec(prec).Mul(&x.im, &y.re)
-	z.re.Sub(&rr, &ii)
-	z.im.Add(&ri, &ir)
-	return z
-}
-
-func (z *bigComplex) mulReal(x *bigComplex, y *big.Float) *bigComplex {
-	z.re.Mul(&x.re, y)
-	z.im.Mul(&x.im, y)
-	return z
-}
-
-func (z *bigComplex) quo(x, y *bigComplex) *bigComplex {
-	prec := max(z.re.Prec(), x.re.Prec())
-	var denominator, t big.Float
-	denominator.SetPrec(prec).Mul(&y.re, &y.re)
-	denominator.Add(&denominator, t.SetPrec(prec).Mul(&y.im, &y.im))
-	conj := bigComplex{}
-	conj.re.SetPrec(prec).Set(&y.re)
-	conj.im.SetPrec(prec).Neg(&y.im)
-	z.mul(x, &conj)
-	z.re.Quo(&z.re, &denominator)
-	z.im.Quo(&z.im, &denominator)
-	return z
-}
-
-func (z *bigComplex) complex128() complex128 {
-	re, _ := z.re.Float64()
-	im, _ := z.im.Float64()
-	return complex(re, im)
 }
