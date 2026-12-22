@@ -1,7 +1,7 @@
 """
 Spectral analysis: the STFT, at FFT bins and at chosen frequencies, its
 inverse, the spectrogram, Welch's method, the periodogram, the cross spectral
-density and the coherence
+density, the coherence, and the periodogram of uneven samples
 
 Every case passes its window as an array, so the segment length is the window's
 and both sources transform exactly the same thing, with per-segment detrending
@@ -640,4 +640,123 @@ def generate_coherence() -> None:
                 "detrend": detrend,
             },
             {"frequencies": f.tolist(), "coherence": cxy.tolist()},
+        )
+
+
+def fitted_power(
+    x: np.ndarray, times: np.ndarray, frequency: float, fitted_mean: bool
+) -> float:
+    """
+    how much of x's mean square the sine at frequency that best fits it, by
+    least squares, accounts for. With a fitted mean, that's beyond what x's
+    mean accounts for on its own
+    """
+    angle = 2 * np.pi * frequency * (times - times[0])
+    columns = [np.cos(angle), np.sin(angle)]
+    before = x
+    if fitted_mean:
+        columns.append(np.ones(len(x)))
+        before = x - x.mean()
+    fit = np.linalg.lstsq(np.column_stack(columns), before, rcond=1e-12)[0]
+    after = before - np.column_stack(columns) @ fit
+    return ((before - after) * (before + after)).mean()
+
+
+def generate_lombscargle() -> None:
+    """
+    scipy.signal.lombscargle, of x less its mean or with a fitted mean, scaled
+    as the other power spectra are: a sine's power is half its amplitude
+    squared, if the samples cover its cycle evenly, and the density is that
+    times the number of samples over the average sample rate
+    """
+    rng = np.random.default_rng(seed=16)
+    n, rate = 400, 100.0
+
+    def signal(t: np.ndarray) -> np.ndarray:
+        noise = 0.1 * rng.standard_normal(len(t))
+        tones = np.sin(2 * np.pi * 5 * t) + 0.5 * np.sin(2 * np.pi * 12.3 * t + 1)
+        return tones + noise + 0.4
+
+    even = np.arange(n) / rate
+    uneven = np.sort(rng.uniform(0, n / rate, n))
+    jittered = even + rng.uniform(0, 0.4 / rate, n)
+    present = (even < 1.1) | (even >= 1.9)  # nothing recorded for 0.8 s
+    present &= rng.random(n) > 0.1  # and 1 in 10 samples dropped elsewhere
+    gaps = even[present]
+    # none from the bottom of each 5 Hz cycle, so the samples' mean isn't the
+    # signal's. Less that mean, the largest peak is at 10 Hz, not 5 Hz, where
+    # a fitted mean puts it
+    tops = uneven[np.sin(2 * np.pi * 5 * uneven) > -0.3]
+    grid = np.arange(0, 201) / 4  # 0 to 50 Hz, half the average rate
+    x_uneven = signal(uneven)
+    x_tops = signal(tops)
+    cases = {
+        # name: x, times, frequencies, scaling, fitted mean
+        "uneven_density": (x_uneven, uneven, grid, "density", False),
+        "uneven_spectrum": (x_uneven, uneven, grid, "spectrum", False),
+        "uneven_normalized": (x_uneven, uneven, grid, "normalized", False),
+        "uneven_fitted_mean": (x_uneven, uneven, grid, "density", True),
+        "jittered": (signal(jittered), jittered, grid, "density", False),
+        "gaps": (signal(gaps), gaps, grid, "density", False),
+        # evenly spaced, at the FFT's bins: the periodogram's, with the mean removed
+        "even": (signal(even), even, np.arange(n // 2 + 1) / 4, "density", False),
+        "tops": (x_tops, tops, grid, "spectrum", False),
+        "tops_fitted_mean": (x_tops, tops, grid, "spectrum", True),
+        "tops_normalized_fitted_mean": (x_tops, tops, grid, "normalized", True),
+        # a tone well above half the average rate, which uneven samples can tell
+        # from its alias
+        "above_nyquist": (
+            np.sin(2 * np.pi * 80 * uneven), uneven, np.arange(0, 241) / 2,
+            "spectrum", False,
+        ),
+        # less than a cycle in the whole signal, where the fit is least certain
+        "under_one_cycle": (
+            x_uneven, uneven, np.arange(1, 11) / 40, "spectrum", False,
+        ),
+        "under_one_cycle_fitted_mean": (
+            x_uneven, uneven, np.arange(1, 11) / 40, "spectrum", True,
+        ),
+    }  # fmt: skip
+    for name, (x, times, frequencies, scaling, fitted_mean) in cases.items():
+        count = len(x)
+        average_rate = (count - 1) / (times[-1] - times[0])
+        centred = x if fitted_mean else x - x.mean()
+        power = sc.signal.lombscargle(
+            times,
+            centred,
+            2 * np.pi * frequencies,  # it takes rad/s
+            normalize=scaling == "normalized",
+            floating_mean=fitted_mean,
+        )
+        plain = np.array(
+            [fitted_power(centred, times, f, fitted_mean) for f in frequencies]
+        )
+        if scaling == "normalized":
+            plain /= x.var()
+            description = "scipy.signal.lombscargle(normalize=True"
+        else:
+            # it gives a sine's power as amplitude^2 * count / 4
+            scale = 1 if scaling == "spectrum" else count / average_rate
+            power = power * 2 / count * scale
+            plain *= scale
+            description = "scaled scipy.signal.lombscargle(normalize=False"
+        assert np.allclose(power, plain, rtol=0, atol=1e-11 * plain.max()), name
+        if name.startswith("tops"):
+            peak = frequencies[power.argmax()]
+            assert peak == (5 if fitted_mean else 10), f"{name}: peak at {peak} Hz"
+        if name == "even":
+            _, same = sc.signal.periodogram(x, rate, detrend="constant")
+            assert np.allclose(power, same, rtol=0, atol=1e-11 * same.max()), name
+        write_vector(
+            "lombscargle",
+            name,
+            f"{description}, floating_mean={fitted_mean})",
+            {
+                "x": x.tolist(),
+                "times": times.tolist(),
+                "frequencies": frequencies.tolist(),
+                "scaling": scaling,
+                "fitted_mean": fitted_mean,
+            },
+            {"power": power.tolist()},
         )

@@ -1,16 +1,17 @@
 function g = spectral()
     % SPECTRAL Spectral analysis:
     % spectrogram's STFT, at FFT bins and at chosen frequencies, and its power,
-    % istft, pwelch, periodogram, cpsd and mscohere.
+    % istft, pwelch, periodogram, cpsd, mscohere and plomb.
     % Every case passes its window as a vector and its FFT length explicitly,
     % as MATLAB's own defaults differ from SciPy's.
     % Time-frequency outputs are transposed to [segment][frequency],
     % tukey's layout.
     categories = {"stft", "stft_frequencies", "istft", ...
-                  "spectrogram", "welch", "periodogram", "csd", "coherence"};
+                  "spectrogram", "welch", "periodogram", "csd", "coherence", ...
+                  "lombscargle"};
     runs = {@stftVector, @stftFrequenciesVector, @istftVector, ...
             @spectrogramVector, @welchVector, @periodogramVector, ...
-            @csdVector, @coherenceVector};
+            @csdVector, @coherenceVector, @lombscargleVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -126,6 +127,29 @@ function [output, description] = coherenceVector(params)
                       fftLength(params), params.fs);
     output = struct("frequencies", encode.vec(f), "coherence", encode.vec(c));
     description = "[cxy, f] = mscohere(x, y, w, noverlap, nfft, fs)";
+end
+
+function [output, description] = lombscargleVector(params)
+    % plomb always subtracts the mean, and can't fit one, so those cases have
+    % no equivalent.
+    output = [];
+    description = "";
+    if params.fitted_mean
+        return
+    end
+    type = spectrumType(params.scaling);
+    if params.scaling == "normalized"
+        type = "normalized";
+    end
+    p = plomb(params.x, params.times, params.frequencies, type);
+    description = "plomb(x, t, f, """ + type + """)";
+    if type == "normalized"
+        % It's over twice the variance, which is up to (n - 1) / 2, where
+        % SciPy's is a share of the variance, up to 1.
+        p = p * 2 / (numel(params.x) - 1);
+        description = description + " * 2 / (n - 1)";
+    end
+    output = struct("power", encode.vec(p));
 end
 
 function nfft = fftLength(params)
