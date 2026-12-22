@@ -62,6 +62,8 @@ from dsp.roots import generate_tf2zpk
 from dsp.sections import generate_sos2tf, generate_sos2zpk
 from dsp.smoothing import generate_medfilt, generate_savgol_filter
 from dsp.spectral import (
+    generate_coherence,
+    generate_csd,
     generate_periodogram,
     generate_spectrogram,
     generate_stft,
@@ -112,6 +114,8 @@ GENERATORS = [
     generate_spectrogram,
     generate_welch,
     generate_periodogram,
+    generate_csd,
+    generate_coherence,
     generate_sum,
     generate_mean,
     generate_diff,

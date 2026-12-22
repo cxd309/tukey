@@ -1,6 +1,7 @@
 """
 Spectral analysis: the STFT, at FFT bins and at chosen frequencies, the
-spectrogram, Welch's method and the periodogram
+spectrogram, Welch's method, the periodogram, the cross spectral density and
+the coherence
 
 Every case passes its window as an array, so the segment length is the window's
 and both sources transform exactly the same thing, with per-segment detrending
@@ -397,4 +398,152 @@ def generate_periodogram() -> None:
                 "scaling": scaling,
             },
             {"frequencies": f.tolist(), "power": pxx.tolist()},
+        )
+
+
+def sensor_pair() -> tuple[np.ndarray, np.ndarray]:
+    """
+    two sensors on one structure: y is the tones 7 samples later and halved,
+    with noise of its own and a 200 Hz tone that x doesn't have
+    """
+    x = spectral_signals()["tones"]
+    t = np.arange(LENGTH) / FS
+    rng = np.random.default_rng(seed=13)
+    y = 0.5 * np.concatenate([np.zeros(7), x[:-7]])
+    y += 0.2 * np.sin(2 * np.pi * 200 * t) + 0.05 * rng.standard_normal(LENGTH)
+    return x, y
+
+
+def segment_transforms(
+    x: np.ndarray, window: np.ndarray, overlap: int, nfft: int, detrend: str
+) -> np.ndarray:
+    """each segment's one-sided transform, [segment][frequency], detrended first"""
+    n = len(window)
+    segments = np.array([x[s : s + n] for s in segment_starts(len(x), n, overlap)])
+    if detrend != "none":
+        segments = sc.signal.detrend(segments, type=detrend)
+    return np.fft.rfft(window * segments, nfft)
+
+
+def generate_csd() -> None:
+    """scipy.signal.csd: conj(X)·Y, averaged over segments"""
+    x, y = sensor_pair()
+    windows = spectral_windows()
+    cases = {
+        # name: x, y, window, overlap, nfft, scaling, average, detrend, two-sided
+        "hann256": (x, y, "hann256", 128, None, "density", "mean", "none", False),
+        # swapping x and y conjugates it
+        "swapped": (y, x, "hann256", 128, None, "density", "mean", "none", False),
+        # a signal with itself, which is welch's
+        "itself": (x, x, "hann256", 128, None, "density", "mean", "none", False),
+        "spectrum": (x, y, "hann256", 128, None, "spectrum", "mean", "none", False),
+        # the medians of the real and imaginary parts, each on its own
+        "median": (x, y, "hann256", 128, None, "density", "median", "none", False),
+        "twosided": (x, y, "hann256", 128, None, "density", "mean", "none", True),
+        "hamming255_nfft512": (
+            x, y, "hamming255", 200, 512, "density", "mean", "none", False,
+        ),
+        "hamming255_nfft301": (  # odd, so there's no bin at Nyquist
+            x, y, "hamming255", 127, 301, "density", "mean", "none", False,
+        ),
+        "partial_boxcar128": (  # a partial last segment
+            x[:4000], y[:4000], "boxcar128", 64, None, "density", "mean", "none", False,
+        ),
+        # different large means, so detrending each segment matters
+        "constant": (
+            x + 5, y - 3, "hann256", 128, None, "density", "mean", "constant", False,
+        ),
+        "linear": (
+            x + 5, y - 3, "hann256", 128, None, "density", "mean", "linear", False,
+        ),
+    }  # fmt: skip
+    for name, case in cases.items():
+        u, v, wname, overlap, nfft, scaling, average, detrend, two_sided = case
+        w = windows[wname]
+        f, pxy = sc.signal.csd(
+            u,
+            v,
+            fs=FS,
+            window=w,
+            nperseg=len(w),
+            noverlap=overlap,
+            nfft=nfft,
+            detrend=False if detrend == "none" else detrend,
+            return_onesided=not two_sided,
+            scaling=scaling,
+            average=average,
+        )
+        if average == "mean" and not two_sided:
+            n = nfft or len(w)
+            tu = segment_transforms(u, w, overlap, n, detrend)
+            tv = segment_transforms(v, w, overlap, n, detrend)
+            plain = (tu.conj() * tv).mean(axis=0)
+            plain /= FS * (w**2).sum() if scaling == "density" else w.sum() ** 2
+            plain[1 : (n + 1) // 2] *= 2  # not DC, or Nyquist for an even n
+            assert np.allclose(pxy, plain, rtol=0, atol=1e-13 * abs(plain).max()), name
+        write_vector(
+            "csd",
+            name,
+            f"scipy.signal.csd(detrend={detrend!r}, scaling={scaling!r}, average={average!r})",
+            {
+                "x": u.tolist(),
+                "y": v.tolist(),
+                "fs": FS,
+                "window": w.tolist(),
+                "overlap": overlap,
+                "nfft": nfft,
+                "scaling": scaling,
+                "average": average,
+                "detrend": detrend,
+                "two_sided": two_sided,
+            },
+            {"frequencies": f.tolist(), "values": complex_json(pxy)},
+        )
+
+
+def generate_coherence() -> None:
+    """scipy.signal.coherence: |Pxy|² / (Pxx·Pyy), from 0 to 1"""
+    x, y = sensor_pair()
+    noise = np.random.default_rng(seed=14).standard_normal(LENGTH)
+    windows = spectral_windows()
+    cases = {
+        # name: x, y, window, overlap, nfft, detrend
+        "hann256": (x, y, "hann256", 128, None, "none"),
+        "unrelated": (x, noise, "hann256", 128, None, "none"),  # close to 0
+        "scaled": (x, -2 * x, "hann256", 128, None, "none"),  # 1 everywhere
+        # 1 everywhere too, whatever the signals, as there's nothing to average
+        "one_segment": (x[:256], noise[:256], "hann256", 128, None, "none"),
+        "hamming255_nfft512": (x, y, "hamming255", 200, 512, "none"),
+        "partial_boxcar128": (x[:4000], y[:4000], "boxcar128", 64, None, "none"),
+        "constant": (x + 5, y - 3, "hann256", 128, None, "constant"),
+        "linear": (x + 5, y - 3, "hann256", 128, None, "linear"),
+    }
+    for name, (u, v, wname, overlap, nfft, detrend) in cases.items():
+        w = windows[wname]
+        f, cxy = sc.signal.coherence(
+            u,
+            v,
+            fs=FS,
+            window=w,
+            nperseg=len(w),
+            noverlap=overlap,
+            nfft=nfft,
+            detrend=False if detrend == "none" else detrend,
+        )
+        if name in ("scaled", "one_segment"):
+            assert np.allclose(cxy, 1, rtol=0, atol=1e-12), name
+        write_vector(
+            "coherence",
+            name,
+            f"scipy.signal.coherence(detrend={detrend!r})",
+            {
+                "x": u.tolist(),
+                "y": v.tolist(),
+                "fs": FS,
+                "window": w.tolist(),
+                "overlap": overlap,
+                "nfft": nfft,
+                "detrend": detrend,
+            },
+            {"frequencies": f.tolist(), "coherence": cxy.tolist()},
         )

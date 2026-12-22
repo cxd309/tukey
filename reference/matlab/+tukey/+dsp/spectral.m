@@ -1,15 +1,15 @@
 function g = spectral()
     % SPECTRAL Spectral analysis:
     % spectrogram's STFT, at FFT bins and at chosen frequencies, and its power,
-    % pwelch and periodogram.
+    % pwelch, periodogram, cpsd and mscohere.
     % Every case passes its window as a vector and its FFT length explicitly,
     % as MATLAB's own defaults differ from SciPy's.
     % Time-frequency outputs are transposed to [segment][frequency],
     % tukey's layout.
     categories = {"stft", "stft_frequencies", "spectrogram", "welch", ...
-                  "periodogram"};
+                  "periodogram", "csd", "coherence"};
     runs = {@stftVector, @stftFrequenciesVector, @spectrogramVector, ...
-            @welchVector, @periodogramVector};
+            @welchVector, @periodogramVector, @csdVector, @coherenceVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -73,6 +73,39 @@ function [output, description] = periodogramVector(params)
     output = struct("frequencies", encode.vec(f), "power", encode.vec(p));
     description = sprintf("[pxx, f] = periodogram(x, w, nfft, fs, ""%s"")", ...
                           type);
+end
+
+function [output, description] = csdVector(params)
+    % cpsd gives a density only, averages with the mean only, and doesn't
+    % detrend each segment, so the other cases have no equivalent.
+    output = [];
+    description = "";
+    if params.scaling ~= "density" || params.average ~= "mean" || ...
+            params.detrend ~= "none"
+        return
+    end
+    range = "onesided";
+    if params.two_sided
+        range = "twosided";
+    end
+    [p, f] = cpsd(params.x, params.y, params.window, params.overlap, ...
+                  fftLength(params), params.fs, range);
+    output = struct("frequencies", encode.vec(f), "values", encode.complex(p));
+    description = "[pxy, f] = cpsd(x, y, w, noverlap, nfft, fs, """ + ...
+                  range + """)";
+end
+
+function [output, description] = coherenceVector(params)
+    % mscohere doesn't detrend each segment
+    output = [];
+    description = "";
+    if params.detrend ~= "none"
+        return
+    end
+    [c, f] = mscohere(params.x, params.y, params.window, params.overlap, ...
+                      fftLength(params), params.fs);
+    output = struct("frequencies", encode.vec(f), "coherence", encode.vec(c));
+    description = "[cxy, f] = mscohere(x, y, w, noverlap, nfft, fs)";
 end
 
 function nfft = fftLength(params)
