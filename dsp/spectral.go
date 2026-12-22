@@ -23,19 +23,31 @@ import (
 //	w, err := window.Hann(256, window.Periodic())
 //	tf, err := dsp.STFT(x, fs, w)
 //
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//   - NFFT zero-pads each segment to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - AtFrequencies gives the transform at chosen frequencies instead, and can't be combined with NFFT or TwoSided
+//   - TwoSided keeps the negative frequencies too
+//   - SegmentDetrend removes each segment's mean or trend first, with no detrending by default
+//
 // Units:
 //   - fs is in Hz
 //   - window is dimensionless
 //   - Frequencies are in Hz, Times in seconds, and Values in x's unit
 //
 // Returns:
-//   - ErrInvalidLength for an empty window, or an NFFT shorter than the window.
+//   - ErrInvalidLength for:
+//     an empty window,
+//     an NFFT shorter than the window, or
+//     AtFrequencies with no frequencies.
 //   - ErrSignalTooShort for a window longer than x.
-//   - ErrInvalidParameter for an fs that isn't positive and finite, a NaN or infinite window tap,
-//     or an Overlap that's negative or at least the window's length.
-//   - ErrInvalidLength for AtFrequencies with no frequencies.
-//   - ErrInvalidOption for ScalingDensity, ScalingSpectrum, AverageMean or AverageMedian,
-//     or AtFrequencies with NFFT or TwoSided.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap, or
+//     an Overlap that's negative or at least the window's length.
+//   - ErrInvalidOption for:
+//     an option not in: Overlap, NFFT, AtFrequencies, TwoSided or SegmentDetrend, or,
+//     AtFrequencies with NFFT or TwoSided.
 //
 // Equivalent to:
 //   - scipy.signal.stft(x, fs, window, boundary=None, padded=False, detrend=False), multiplied by the window's sum
@@ -61,11 +73,18 @@ func STFT(x []float64, fs float64, window []float64, opts ...SpectralOption) (tf
 
 // Spectrogram returns the power spectrum of each segment of x, sampled at fs Hz:
 // x cut into segments of len(window) samples, half a window apart unless Overlap says,
-// each multiplied by window and transformed, as STFT's are.
+// each multiplied by window and transformed.
 // Power is a density by default, and ScalingSpectrum gives power instead.
 //
 //	w, err := window.Hann(256, window.Periodic())
 //	tf, err := dsp.Spectrogram(x, fs, w)
+//
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//   - NFFT zero-pads each segment to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - TwoSided keeps the negative frequencies too
+//   - SegmentDetrend removes each segment's mean or trend first, with no detrending by default
+//   - ScalingDensity (default) gives power per Hz, and ScalingSpectrum gives power
 //
 // Units:
 //   - fs is in Hz
@@ -74,11 +93,15 @@ func STFT(x []float64, fs float64, window []float64, opts ...SpectralOption) (tf
 //     and Values in x's unit² per Hz, or x's unit² with ScalingSpectrum
 //
 // Returns:
-//   - ErrInvalidLength for an empty window, or an NFFT shorter than the window.
+//   - ErrInvalidLength for:
+//     an empty window, or
+//     an NFFT shorter than the window.
 //   - ErrSignalTooShort for a window longer than x.
-//   - ErrInvalidParameter for an fs that isn't positive and finite, a NaN or infinite window tap,
-//     or an Overlap that's negative or at least the window's length.
-//   - ErrInvalidOption for AtFrequencies or an Average option.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap, or
+//     an Overlap that's negative or at least the window's length.
+//   - ErrInvalidOption for an option not in Overlap, NFFT, TwoSided, SegmentDetrend, ScalingDensity or ScalingSpectrum.
 //
 // Equivalent to:
 //   - scipy.signal.spectrogram(x, fs, window, detrend=False, mode='psd'), transposed
@@ -109,17 +132,29 @@ func Spectrogram(x []float64, fs float64, window []float64, opts ...SpectralOpti
 //	w, err := window.Hann(1024, window.Periodic())
 //	psd, err := dsp.Welch(x, fs, w)
 //
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//   - NFFT zero-pads each segment to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - TwoSided keeps the negative frequencies too
+//   - SegmentDetrend removes each segment's mean or trend first, with no detrending by default
+//   - ScalingDensity (default) gives power per Hz, and ScalingSpectrum gives power
+//   - AverageMean (default) or AverageMedian says how segments are combined
+//
 // Units:
 //   - fs is in Hz
 //   - window is dimensionless
 //   - Frequencies are in Hz, and Power in x's unit² per Hz, or x's unit² with ScalingSpectrum
 //
 // Returns:
-//   - ErrInvalidLength for an empty window, or an NFFT shorter than the window.
+//   - ErrInvalidLength for:
+//     an empty window, or
+//     an NFFT shorter than the window.
 //   - ErrSignalTooShort for a window longer than x.
-//   - ErrInvalidParameter for an fs that isn't positive and finite, a NaN or infinite window tap,
-//     or an Overlap that's negative or at least the window's length.
-//   - ErrInvalidOption for AtFrequencies.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap, or
+//     an Overlap that's negative or at least the window's length.
+//   - ErrInvalidOption for an option not in Overlap, NFFT, TwoSided, SegmentDetrend, ScalingDensity, ScalingSpectrum, AverageMean or AverageMedian.
 //
 // Equivalent to:
 //   - scipy.signal.welch(x, fs, window, detrend=False)
@@ -149,15 +184,26 @@ func Welch(x []float64, fs float64, window []float64, opts ...SpectralOption) (s
 //	w, err := window.Hann(len(x), window.Periodic())
 //	psd, err := dsp.Periodogram(x, fs, w)
 //
+// Options:
+//   - NFFT zero-pads the signal to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - TwoSided keeps the negative frequencies too
+//   - SegmentDetrend removes the signal's mean or trend first, with no detrending by default
+//   - ScalingDensity (default) gives power per Hz, and ScalingSpectrum gives power
+//
 // Units:
 //   - fs is in Hz
 //   - window is dimensionless
 //   - Frequencies are in Hz, and Power in x's unit² per Hz, or x's unit² with ScalingSpectrum
 //
 // Returns:
-//   - ErrInvalidLength for an empty window, a window that isn't x's length, or an NFFT shorter than the window.
-//   - ErrInvalidParameter for an fs that isn't positive and finite, or a NaN or infinite window tap.
-//   - ErrInvalidOption for Overlap, AtFrequencies or an Average option.
+//   - ErrInvalidLength for:
+//     an empty window,
+//     a window that isn't x's length, or
+//     an NFFT shorter than the window.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite, or
+//     a NaN or infinite window tap.
+//   - ErrInvalidOption for an option not in NFFT, TwoSided, SegmentDetrend, ScalingDensity or ScalingSpectrum.
 //
 // Equivalent to:
 //   - scipy.signal.periodogram(x, fs, window, detrend=False)
@@ -182,6 +228,137 @@ func Periodogram(x []float64, fs float64, window []float64, opts ...SpectralOpti
 	return
 }
 
+// CSD returns the cross power spectral density of x and y, both sampled at fs Hz:
+// how much power they share at each frequency, and the phase between them.
+// It's the average of conj(X)·Y over segments of len(window) samples, where X and Y are the segments' transforms.
+// Segments are half a window apart unless Overlap says.
+// Power is a density by default, and ScalingSpectrum gives power instead.
+//
+//	w, err := window.Hann(1024, window.Periodic())
+//	frequencies, pxy, err := dsp.CSD(x, y, fs, w)
+//	phase := cmplx.Phase(pxy[k]) // in radians, negative where y lags x
+//
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//   - NFFT zero-pads each segment to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - TwoSided keeps the negative frequencies too
+//   - SegmentDetrend removes each segment's mean or trend first, with no detrending by default
+//   - ScalingDensity (default) gives power per Hz, and ScalingSpectrum gives power
+//   - AverageMean (default) or AverageMedian says how segments are combined,
+//     where the median is of the real parts and of the imaginary parts, each on its own
+//
+// Units:
+//   - fs is in Hz
+//   - window is dimensionless
+//   - frequencies are in Hz, and pxy is x's unit times y's unit, per Hz unless ScalingSpectrum is given
+//
+// Returns:
+//   - ErrInvalidLength for:
+//     a y that isn't x's length,
+//     an empty window, or
+//     an NFFT shorter than the window.
+//   - ErrSignalTooShort for a window longer than x.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap, or
+//     an Overlap that's negative or at least the window's length.
+//   - ErrInvalidOption for an option not in Overlap, NFFT, TwoSided, SegmentDetrend, ScalingDensity, ScalingSpectrum, AverageMean or AverageMedian.
+//
+// Equivalent to:
+//   - scipy.signal.csd(x, y, fs, window, detrend=False)
+//   - MATLAB [pxy, f] = cpsd(y, x, window, noverlap, nfft, fs), with x and y swapped, as it averages X·conj(Y)
+func CSD(x, y []float64, fs float64, window []float64, opts ...SpectralOption) (frequencies []float64, pxy []complex128, err error) {
+	cfg, err := newSpectralConfig("CSD", x, fs, window, opts, optionOverlap, optionNFFT, optionTwoSided, optionSegmentDetrend, optionScaling, optionAverage)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(y) != len(x) {
+		return nil, nil, fmt.Errorf("%w: y of length %d for x of length %d, must be the same", ErrInvalidLength, len(y), len(x))
+	}
+	if frequencies, err = binFrequencies(cfg, fs); err != nil {
+		return nil, nil, err
+	}
+	xValues, yValues, err := segmentPairs(x, y, fs, window, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	reParts, imParts := crossPowers(xValues, yValues, powerWeights(fs, window, cfg))
+	re, im := averaged(reParts, cfg.average), averaged(imParts, cfg.average)
+	pxy = make([]complex128, len(re))
+	for k := range pxy {
+		pxy[k] = complex(re[k], im[k])
+	}
+	return
+}
+
+// Coherence returns the magnitude-squared coherence of x and y, both sampled at fs Hz:
+// how much of y's power at each frequency is explained by x through a linear system,
+// from 0 for unrelated signals to 1 for y being x filtered.
+// It's |Pxy|²/(Pxx·Pyy), from their cross power spectrum and each one's own,
+// averaged over segments of len(window) samples, half a window apart unless set by Overlap.
+//
+//	w, err := window.Hann(1024, window.Periodic())
+//	frequencies, cxy, err := dsp.Coherence(x, y, fs, w)
+//
+// It needs a lot of segments to be meaningful.
+// One segment always gives 1, and unrelated signals give about 1/n on average over n separate segments,
+// so use a window much shorter than the signals.
+// It's NaN at a frequency where x or y has no power at all.
+//
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//   - NFFT zero-pads each segment to a longer transform, for more finely spaced frequencies, the window's length by default
+//   - SegmentDetrend removes each segment's mean or trend first, with no detrending by default
+//
+// Units:
+//   - fs is in Hz
+//   - window is dimensionless
+//   - frequencies are in Hz
+//   - cxy is dimensionless
+//
+// Returns:
+//   - ErrInvalidLength for:
+//     a y that isn't x's length,
+//     an empty window, or
+//     an NFFT shorter than the window.
+//   - ErrSignalTooShort for a window longer than x.
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap, or
+//     an Overlap that's negative or at least the window's length.
+//   - ErrInvalidOption for an option not in Overlap, NFFT or SegmentDetrend.
+//
+// Equivalent to:
+//   - scipy.signal.coherence(x, y, fs, window, detrend=False)
+//   - MATLAB [cxy, f] = mscohere(x, y, window, noverlap, nfft, fs)
+func Coherence(x, y []float64, fs float64, window []float64, opts ...SpectralOption) (frequencies, cxy []float64, err error) {
+	cfg, err := newSpectralConfig("Coherence", x, fs, window, opts, optionOverlap, optionNFFT, optionSegmentDetrend)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(x) != len(y) {
+		return nil, nil, fmt.Errorf("%w: y of length %d for x of length %d, must be the same", ErrInvalidLength, len(y), len(x))
+	}
+	if frequencies, err = binFrequencies(cfg, fs); err != nil {
+		return nil, nil, err
+	}
+	xValues, yValues, err := segmentPairs(x, y, fs, window, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	weights := powerWeights(fs, window, cfg)
+	reParts, imParts := crossPowers(xValues, yValues, weights)
+	re, im := averaged(reParts, averageMean), averaged(imParts, averageMean)
+	pxx, pyy := averaged(powers(xValues, weights), averageMean), averaged(powers(yValues, weights), averageMean)
+	cxy = make([]float64, len(re))
+	for k := range cxy {
+		// divided before multiplying, as pxx·pyy can underflow
+		c := (re[k]/pxx[k])*(re[k]/pyy[k]) + (im[k]/pxx[k])*(im[k]/pyy[k])
+		cxy[k] = min(c, 1) // rounding can take it just past
+	}
+	return
+}
+
 // TimeFrequency is a signal's spectrum over time, one spectrum per segment.
 type TimeFrequency[T complex128 | float64] struct {
 	Frequencies []float64 // in Hz, one for each value in a segment's spectrum
@@ -189,7 +366,7 @@ type TimeFrequency[T complex128 | float64] struct {
 	Values      [][]T     // Values[segment][frequency], in the unit its function says
 }
 
-// SpectralOption configures STFT, Spectrogram, Welch and Periodogram.
+// SpectralOption configures STFT, Spectrogram, Welch, Periodogram, CSD and Coherence.
 // A function given an option that doesn't apply to it returns ErrInvalidOption.
 type SpectralOption func(*spectralConfig)
 
@@ -200,7 +377,7 @@ type Spectrum struct {
 }
 
 // Overlap sets how many samples neighbouring segments share, which is half the window by default.
-// It applies to STFT, Spectrogram and Welch.
+// It applies to STFT, Spectrogram, Welch, CSD and Coherence.
 //
 // Units: n is a number of samples
 //
@@ -259,7 +436,7 @@ func SegmentDetrend(mode DetrendMode) SpectralOption {
 
 // ScalingDensity gives power spectral density, in x's unit² per Hz,
 // comparable across sample rates and windows.
-// It's the default, and doesn't apply to STFT.
+// It's the default, and doesn't apply to STFT or Coherence.
 //
 // Equivalent to:
 //   - SciPy's scaling='density', its default
@@ -269,7 +446,7 @@ func ScalingDensity() SpectralOption {
 }
 
 // ScalingSpectrum gives power spectrum, in x's unit², so a sine's peak reads its power.
-// It doesn't apply to STFT.
+// It doesn't apply to STFT or Coherence.
 //
 // Equivalent to:
 //   - SciPy's scaling='spectrum'
@@ -278,23 +455,23 @@ func ScalingSpectrum() SpectralOption {
 	return func(c *spectralConfig) { c.scaling, c.given[optionScaling] = scalingSpectrum, true }
 }
 
-// AverageMean combines Welch's segments' spectra by their mean.
-// It's the default, and applies to Welch only.
+// AverageMean combines segments' spectra by their mean.
+// It's the default, and applies to Welch and CSD only.
 //
 // Equivalent to:
-//   - scipy.signal.welch's average='mean', its default
-//   - MATLAB pwelch, which has no other
+//   - SciPy's average='mean', its default
+//   - MATLAB pwelch and cpsd, which have no other
 func AverageMean() SpectralOption {
 	return func(c *spectralConfig) { c.average, c.given[optionAverage] = averageMean, true }
 }
 
-// AverageMedian combines Welch's segments' spectra by their median, corrected for its bias,
+// AverageMedian combines segments' spectra by their median, corrected for its bias,
 // which is robust to a few segments with transients in them.
 // Any NaN segment, or one holding an infinite sample, makes the median NaN.
-// It applies to Welch only.
+// It applies to Welch and CSD only.
 //
 // Equivalent to:
-//   - scipy.signal.welch's average='median'
+//   - SciPy's average='median'
 //   - MATLAB has none
 func AverageMedian() SpectralOption {
 	return func(c *spectralConfig) { c.average, c.given[optionAverage] = averageMedian, true }
@@ -320,7 +497,7 @@ const (
 	scalingSpectrum
 )
 
-// spectralAverage is how Welch combines its segments' spectra.
+// spectralAverage is how segments' spectra are combined.
 type spectralAverage int
 
 const (
@@ -494,14 +671,32 @@ func complexified(x []float64) (z []complex128) {
 }
 
 // segmentPowers is each segment's power spectrum, scaled as cfg says.
-// One-sided, each frequency is doubled to count the negative frequency it mirrors,
-// except DC, and Nyquist when nfft is even, which have no mirror.
 func segmentPowers(x []float64, fs float64, window []float64, cfg spectralConfig) (power [][]float64, times []float64, err error) {
 	windowed, times := segments(x, fs, window, cfg)
 	values, err := transformBins(windowed, cfg.nfft, cfg.twoSided)
 	if err != nil {
 		return nil, nil, err
 	}
+	return powers(values, powerWeights(fs, window, cfg)), times, nil
+}
+
+// segmentPairs is each segment's transform, for x and for y.
+func segmentPairs(x, y []float64, fs float64, window []float64, cfg spectralConfig) (xValues, yValues [][]complex128, err error) {
+	xWindowed, _ := segments(x, fs, window, cfg)
+	if xValues, err = transformBins(xWindowed, cfg.nfft, cfg.twoSided); err != nil {
+		return nil, nil, err
+	}
+	yWindowed, _ := segments(y, fs, window, cfg)
+	if yValues, err = transformBins(yWindowed, cfg.nfft, cfg.twoSided); err != nil {
+		return nil, nil, err
+	}
+	return
+}
+
+// powerWeights is what each frequency's squared transform is multiplied by to give power, scaled according to cfg.
+// One-sided, each frequency counts twice, for the negative frequency it mirrors,
+// except DC, and Nyquist when nfft is even, which have no mirror.
+func powerWeights(fs float64, window []float64, cfg spectralConfig) (weights []float64) {
 	var sum, squares floats.Sum
 	for _, w := range window {
 		sum.Add(w)
@@ -511,15 +706,44 @@ func segmentPowers(x []float64, fs float64, window []float64, cfg spectralConfig
 	if cfg.scaling == scalingSpectrum {
 		scale = 1 / (sum.Total() * sum.Total())
 	}
+	bins := cfg.nfft
+	if !cfg.twoSided {
+		bins = cfg.nfft/2 + 1
+	}
+	weights = make([]float64, bins)
+	for k := range weights {
+		weights[k] = scale
+		if !cfg.twoSided && k > 0 && 2*k != cfg.nfft {
+			weights[k] *= 2
+		}
+	}
+	return
+}
+
+// powers is |v|² for each segment's transform v, multiplied by weights.
+// float64() keeps arm64 from choosing which square to fuse into the sum, so the last bits stay the same between builds.
+func powers(values [][]complex128, weights []float64) (power [][]float64) {
 	power = make([][]float64, len(values))
 	for i, spectrum := range values {
 		power[i] = make([]float64, len(spectrum))
 		for k, v := range spectrum {
-			p := (real(v)*real(v) + imag(v)*imag(v)) * scale
-			if !cfg.twoSided && k > 0 && !(cfg.nfft%2 == 0 && k == cfg.nfft/2) {
-				p *= 2
-			}
-			power[i][k] = p
+			power[i][k] = (real(v)*real(v) + float64(imag(v)*imag(v))) * weights[k]
+		}
+	}
+	return
+}
+
+// crossPowers is the real and imaginary parts of conj(x)·y for each segment's transforms x and y, multiplied by weights.
+// float64() keeps arm64 from fusing a product into the sum, so swapping x and y gives the exact conjugate,
+// and x with itself exactly its powers.
+func crossPowers(xValues, yValues [][]complex128, weights []float64) (re, im [][]float64) {
+	re, im = make([][]float64, len(xValues)), make([][]float64, len(xValues))
+	for i := range xValues {
+		re[i], im[i] = make([]float64, len(weights)), make([]float64, len(weights))
+		for k, weight := range weights {
+			x, y := xValues[i][k], yValues[i][k]
+			re[i][k] = (real(x)*real(y) + float64(imag(x)*imag(y))) * weight
+			im[i][k] = (float64(real(x)*imag(y)) - float64(imag(x)*real(y))) * weight
 		}
 	}
 	return
