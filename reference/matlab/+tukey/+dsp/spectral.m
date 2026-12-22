@@ -1,15 +1,16 @@
 function g = spectral()
     % SPECTRAL Spectral analysis:
     % spectrogram's STFT, at FFT bins and at chosen frequencies, and its power,
-    % pwelch, periodogram, cpsd and mscohere.
+    % istft, pwelch, periodogram, cpsd and mscohere.
     % Every case passes its window as a vector and its FFT length explicitly,
     % as MATLAB's own defaults differ from SciPy's.
     % Time-frequency outputs are transposed to [segment][frequency],
     % tukey's layout.
-    categories = {"stft", "stft_frequencies", "spectrogram", "welch", ...
-                  "periodogram", "csd", "coherence"};
-    runs = {@stftVector, @stftFrequenciesVector, @spectrogramVector, ...
-            @welchVector, @periodogramVector, @csdVector, @coherenceVector};
+    categories = {"stft", "stft_frequencies", "istft", ...
+                  "spectrogram", "welch", "periodogram", "csd", "coherence"};
+    runs = {@stftVector, @stftFrequenciesVector, @istftVector, ...
+            @spectrogramVector, @welchVector, @periodogramVector, ...
+            @csdVector, @coherenceVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -36,6 +37,25 @@ function [output, description] = stftFrequenciesVector(params)
     output = struct("frequencies", encode.vec(f), "times", encode.vec(t), ...
                     "values", complexRows(s.'));
     description = "[S, F, T] = spectrogram(x, w, noverlap, f, fs)";
+end
+
+function [output, description] = istftVector(params)
+    % istft inverts the plain transform, so it needs no scaling.
+    % jsondecode can give a single segment as a column, hence the reshape.
+    n = numel(params.frequencies);
+    s = complex(reshape(params.values.re, [], n), ...
+                reshape(params.values.im, [], n)).';
+    range = "onesided";
+    if params.two_sided
+        range = "twosided";
+    end
+    x = istft(s, params.fs, "Window", params.window, ...
+              "OverlapLength", params.overlap, ...
+              "FFTLength", fftLength(params), "FrequencyRange", range);
+    output = struct("x", encode.vec(real(x)));
+    description = "istft(S, fs, ""Window"", w, ""OverlapLength"", " + ...
+                  "noverlap, ""FFTLength"", nfft, ""FrequencyRange"", """ + ...
+                  range + """)";
 end
 
 function [output, description] = spectrogramVector(params)

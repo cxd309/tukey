@@ -1,7 +1,7 @@
 """
-Spectral analysis: the STFT, at FFT bins and at chosen frequencies, the
-spectrogram, Welch's method, the periodogram, the cross spectral density and
-the coherence
+Spectral analysis: the STFT, at FFT bins and at chosen frequencies, its
+inverse, the spectrogram, Welch's method, the periodogram, the cross spectral
+density and the coherence
 
 Every case passes its window as an array, so the segment length is the window's
 and both sources transform exactly the same thing, with per-segment detrending
@@ -10,6 +10,7 @@ off unless a case is testing it. Time-frequency outputs are written
 """
 
 import math
+import warnings
 from fractions import Fraction
 from typing import Final
 
@@ -224,6 +225,99 @@ def generate_stft_frequencies() -> None:
                 "times": times.tolist(),
                 "values": complex_json(values),
             },
+        )
+
+
+def weighted_overlap_add(
+    values: np.ndarray, window: np.ndarray, overlap: int, nfft: int, two_sided: bool
+) -> np.ndarray:
+    """
+    the textbook inverse STFT: each segment's inverse transform, windowed again
+    and added up, over the sum of the squared windows. Samples no window
+    reaches are 0
+    """
+    n, step = len(window), len(window) - overlap
+    inverse = np.fft.ifft if two_sided else np.fft.irfft
+    x = np.zeros(n + (len(values) - 1) * step)
+    weight = np.zeros(len(x))
+    for i, spectrum in enumerate(values):
+        x[i * step : i * step + n] += window * inverse(spectrum, nfft)[:n].real
+        weight[i * step : i * step + n] += window**2
+    return np.divide(x, weight, out=np.zeros(len(x)), where=weight > 0)
+
+
+def generate_istft() -> None:
+    """
+    scipy.signal.istft of plain transforms, unpadded: some straight from a
+    signal, which must come back, and some changed first, so that neighbouring
+    segments disagree and how they're weighted matters
+    """
+    tones = spectral_signals()["tones"][:2048]
+    windows = spectral_windows()
+    # how far each value's size and phase are changed, at random
+    unchanged = (0.0, 0.0)
+    cases = {
+        # name: x, window, overlap, nfft, two-sided, (gain spread, phase spread)
+        # the window starts at 0, so the first sample is lost, and comes back as 0
+        "hann256": (tones, "hann256", 128, None, False, unchanged),
+        "hamming255_overlap200": (tones, "hamming255", 200, None, False, unchanged),
+        "hamming255_overlap0": (tones, "hamming255", 0, None, False, unchanged),
+        "hann256_nfft512": (tones, "hann256", 128, 512, False, unchanged),
+        "hamming255_nfft301": (tones, "hamming255", 127, 301, False, unchanged),  # odd
+        # a partial last segment, which isn't in the transform, so it's lost
+        "partial_boxcar128": (tones[:2000], "boxcar128", 64, None, False, unchanged),
+        "one_segment": (tones[:255], "hamming255", 127, None, False, unchanged),
+        "twosided": (tones, "hann256", 128, None, True, unchanged),
+        "masked": (tones, "hamming255", 200, None, False, (1.0, 0.0)),
+        "masked_nfft512": (tones, "hamming255", 127, 512, False, (1.0, 0.0)),
+        # DC and Nyquist get an imaginary part, which a real signal can't have
+        "rotated": (tones, "hann256", 192, None, False, (0.0, 1.0)),
+    }
+    for name, (x, wname, overlap, nfft, two_sided, (gain, phase)) in cases.items():
+        w = windows[wname]
+        n = nfft or len(w)
+        values = plain_stft(x, w, overlap, n, two_sided)
+        rng = np.random.default_rng(seed=15)
+        values = values * (1 - gain * rng.random(values.shape))
+        values = values * np.exp(1j * phase * rng.uniform(-1, 1, values.shape))
+        with warnings.catch_warnings():
+            # it warns about the lost first sample, which is meant
+            warnings.filterwarnings("ignore", message="NOLA condition failed")
+            _, got = sc.signal.istft(
+                values.T / w.sum(),  # 'spectrum' multiplies by the window's sum
+                fs=FS,
+                window=w,
+                nperseg=len(w),
+                noverlap=overlap,
+                nfft=n,
+                input_onesided=not two_sided,
+                boundary=False,
+                scaling="spectrum",
+            )
+        got = got.real  # complex when two-sided, with nothing in the imaginary part
+        assert sc.signal.check_NOLA(w, len(w), overlap), name
+        plain = weighted_overlap_add(values, w, overlap, n, two_sided)
+        assert np.allclose(got, plain, rtol=0, atol=1e-12), name
+        if (gain, phase) == unchanged:
+            first = 1 if w[0] == 0 else 0
+            assert np.allclose(got[first:], x[first : len(got)], rtol=0, atol=1e-10), (
+                f"{name}: the signal didn't come back"
+            )
+        f = np.fft.fftfreq(n, 1 / FS) if two_sided else np.fft.rfftfreq(n, 1 / FS)
+        write_vector(
+            "istft",
+            name,
+            "scipy.signal.istft(boundary=False), of values / sum(window)",
+            {
+                "frequencies": f.tolist(),
+                "values": complex_json(values),
+                "fs": FS,
+                "window": w.tolist(),
+                "overlap": overlap,
+                "nfft": nfft,
+                "two_sided": two_sided,
+            },
+            {"x": got.tolist()},
         )
 
 

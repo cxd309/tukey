@@ -64,6 +64,7 @@ from dsp.smoothing import generate_medfilt, generate_savgol_filter
 from dsp.spectral import (
     generate_coherence,
     generate_csd,
+    generate_istft,
     generate_periodogram,
     generate_spectrogram,
     generate_stft,
@@ -111,6 +112,7 @@ GENERATORS = [
     generate_findsignal,
     generate_stft,
     generate_stft_frequencies,
+    generate_istft,
     generate_spectrogram,
     generate_welch,
     generate_periodogram,
