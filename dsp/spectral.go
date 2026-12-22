@@ -76,14 +76,14 @@ func STFT(x []float64, fs float64, window []float64, opts ...SpectralOption) (tf
 // then divided by the sum of the squared windows at each sample.
 // If tf was changed so that overlapping segments disagree, that's the least-squares fit to them all.
 // fs, window and the overlap must be the same as those that created tf.
-// The FFT's length, and whether tf is two-sided are determined by tf.Frequencies.
+// The FFT's length, and whether tf is two-sided, are determined by tf.Frequencies.
 //
 //	w, err := window.Hann(256, window.Periodic())
 //	tf, err := dsp.STFT(x, fs, w)
 //	// change tf.Values
 //	y, err := dsp.ISTFT(tf, fs, w)
 //
-// x ends with the last segement, so it's shorter than the original signal if STFT dropped a partial one.
+// x ends with the last segment, so it's shorter than the original signal if STFT dropped a partial one.
 // A sample at either end that window multiplies by about 0 is lost, and comes back as 0,
 // such as the first with a periodic Hann window.
 // Near the ends the window is small, so changes to tf are magnified there.
@@ -98,19 +98,19 @@ func STFT(x []float64, fs float64, window []float64, opts ...SpectralOption) (tf
 //   - tf.Frequencies are in Hz, tf.Times in seconds, and x is in the unit of tf.Values
 //
 // Returns:
-//   - ErrNotInvertible for a window and overlap that leave gaps between segments, where window is about 0
-//   - ErrSignalTooShort for a tf with no segments
+//   - ErrNotInvertible for a window and overlap that leave gaps between segments, where window is about 0.
+//   - ErrSignalTooShort for a tf with no segments.
 //   - ErrInvalidLength for:
 //     an empty window,
 //     a segment without one value for each of tf.Frequencies, or,
-//     a tf made with fewer sample per transform that the window has
+//     a tf made with fewer samples per transform than the window has.
 //   - ErrInvalidParameter for:
 //     an fs that isn't positive and finite,
 //     a NaN or infinite window tap,
 //     an Overlap that's negative or at least the window's length,
 //     tf.Frequencies that aren't an FFT's at fs, as from AtFrequencies, or,
-//     tf.Times whose spacing isn't the one that the window, overlap and fs give. They can be left out
-//   - ErrInvlaidOption for an option not in Overlap
+//     tf.Times whose spacing isn't the one that the window, overlap and fs give. They can be left out.
+//   - ErrInvalidOption for an option not in Overlap.
 //
 // Equivalent to:
 //   - scipy.signal.istft(Zxx, fs, window, boundary=False), for Zxx divided by the window's sum and transposed
@@ -446,14 +446,14 @@ type TimeFrequency[T complex128 | float64] struct {
 	Values      [][]T     // Values[segment][frequency], in the unit its function says
 }
 
-// SpectralOption configures STFT, ISTFT, Spectrogram, Welch, Periodogram, CSD and Coherence.
+// SpectralOption configures STFT, ISTFT, Spectrogram, Welch, Periodogram, CSD, Coherence and LombScargle.
 // A function given an option that doesn't apply to it returns ErrInvalidOption.
 type SpectralOption func(*spectralConfig)
 
 // Spectrum is a power spectrum, one value per frequency.
 type Spectrum struct {
 	Frequencies []float64 // in Hz
-	Power       []float64 // in the signal's unit² per Hz, or its unit² with ScalingSpectrum
+	Power       []float64 // in the signal's unit² per Hz, or its unit² with ScalingSpectrum, or a share with ScalingNormalized
 }
 
 // Overlap sets how many samples neighbouring segments share, which is half the window by default.
@@ -535,6 +535,28 @@ func ScalingSpectrum() SpectralOption {
 	return func(c *spectralConfig) { c.scaling, c.given[optionScaling] = scalingSpectrum, true }
 }
 
+// ScalingNormalized gives each frequency's share of the signal's variance, from 0 to 1.
+// A share near 1 is a sine that explains nearly all of the signal, whatever its size.
+// It applies to LombScargle only, and gives NaN for a signal that doesn't vary.
+//
+// Equivalent to:
+//   - scipy.signal.lombscargle's normalize=True
+//   - MATLAB plomb's 'normalized', multiplied by 2/(n-1) for n samples
+func ScalingNormalized() SpectralOption {
+	return func(c *spectralConfig) { c.scaling, c.given[optionScalingNormalized] = scalingNormalized, true }
+}
+
+// FittedMean fits the signal's mean along with each frequency's sine, rather than subtracting it first.
+// It gives the right peaks where the samples miss part of a cycle, as their mean isn't the signal's.
+// It applies to LombScargle only.
+//
+// Equivalent to:
+//   - scipy.signal.lombscargle's floating_mean=True
+//   - MATLAB has none
+func FittedMean() SpectralOption {
+	return func(c *spectralConfig) { c.fittedMean, c.given[optionFittedMean] = true, true }
+}
+
 // AverageMean combines segments' spectra by their mean.
 // It's the default, and applies to Welch and CSD only.
 //
@@ -567,6 +589,7 @@ type spectralConfig struct {
 	given       [spectralOptionCount]bool // which options were passed
 	scaling     spectralScaling
 	average     spectralAverage
+	fittedMean  bool
 }
 
 // spectralScaling is the unit power is given in.
@@ -575,6 +598,7 @@ type spectralScaling int
 const (
 	scalingDensity spectralScaling = iota
 	scalingSpectrum
+	scalingNormalized
 )
 
 // spectralAverage is how segments' spectra are combined.
@@ -596,18 +620,39 @@ const (
 	optionSegmentDetrend
 	optionScaling
 	optionAverage
+	optionScalingNormalized
+	optionFittedMean
 	spectralOptionCount // the number of options, keep last
 )
 
 // spectralOptionNames names each option, for error messages.
 var spectralOptionNames = [spectralOptionCount]string{
-	optionOverlap:        "Overlap",
-	optionNFFT:           "NFFT",
-	optionAtFrequencies:  "AtFrequencies",
-	optionTwoSided:       "TwoSided",
-	optionSegmentDetrend: "SegmentDetrend",
-	optionScaling:        "ScalingDensity or ScalingSpectrum",
-	optionAverage:        "AverageMean or AverageMedian",
+	optionOverlap:           "Overlap",
+	optionNFFT:              "NFFT",
+	optionAtFrequencies:     "AtFrequencies",
+	optionTwoSided:          "TwoSided",
+	optionSegmentDetrend:    "SegmentDetrend",
+	optionScaling:           "ScalingDensity or ScalingSpectrum",
+	optionAverage:           "AverageMean or AverageMedian",
+	optionScalingNormalized: "ScalingNormalized",
+	optionFittedMean:        "FittedMean",
+}
+
+// apply sets c from opts, and returns an error if any aren't in accepted, the options that apply to function.
+func (c *spectralConfig) apply(function string, opts []SpectralOption, accepted ...spectralOptionKind) (err error) {
+	for _, opt := range opts {
+		opt(c)
+	}
+	var rejected []string
+	for o := range spectralOptionCount {
+		if c.given[o] && !slices.Contains(accepted, o) {
+			rejected = append(rejected, spectralOptionNames[o])
+		}
+	}
+	if len(rejected) > 0 {
+		return fmt.Errorf("%w: %s doesn't apply to %s", ErrInvalidOption, strings.Join(rejected, ", "), function)
+	}
+	return
 }
 
 // newSpectralConfig builds a spectral function's settings from opts,
@@ -615,22 +660,10 @@ var spectralOptionNames = [spectralOptionCount]string{
 // accepted are the options that apply to function.
 func newSpectralConfig(function string, x []float64, fs float64, window []float64, opts []SpectralOption, accepted ...spectralOptionKind) (cfg spectralConfig, err error) {
 	cfg = spectralConfig{overlap: len(window) / 2, nfft: len(window)}
-	for _, opt := range opts {
-		opt(&cfg)
-	}
-	var accepts [spectralOptionCount]bool
-	for _, o := range accepted {
-		accepts[o] = true
-	}
-	var rejected []string
-	for o := range spectralOptionCount {
-		if cfg.given[o] && !accepts[o] {
-			rejected = append(rejected, spectralOptionNames[o])
-		}
+	if err = cfg.apply(function, opts, accepted...); err != nil {
+		return
 	}
 	switch {
-	case len(rejected) > 0:
-		err = fmt.Errorf("%w: %s doesn't apply to %s", ErrInvalidOption, strings.Join(rejected, ", "), function)
 	case !(fs > 0) || math.IsInf(fs, 1):
 		err = fmt.Errorf("%w: fs %g, must be positive and finite", ErrInvalidParameter, fs)
 	case len(window) == 0:
@@ -787,8 +820,8 @@ func checkInvertible(tf TimeFrequency[complex128], fs float64, window []float64,
 	return
 }
 
-// steadyWeights is the sum of the squared windows at each of the step samples between two segments's starts,
-// away from the signal's ends
+// steadyWeights is the sum of the squared windows at each of the step samples between two segments' starts,
+// away from the signal's ends.
 func steadyWeights(window []float64, step int) (weights []float64) {
 	weights = make([]float64, step)
 	for n, w := range window {
@@ -804,7 +837,7 @@ func lostWeight(window []float64, step int) (weight float64) {
 }
 
 // inverseBins is the real segment whose FFT, of length nfft, is spectrum:
-// the non-negative frequencies, or every frequency if twoSided
+// the non-negative frequencies, or every frequency if twoSided.
 func inverseBins(spectrum []complex128, nfft int, twoSided bool) (segment []float64, err error) {
 	if !twoSided {
 		return fft.InverseReal(spectrum, nfft)

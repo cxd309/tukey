@@ -26,7 +26,7 @@ func newRatPoly(c []float64) (p ratPoly) {
 	return
 }
 
-// times is p·q, neither of which can be empty
+// times is p·q, neither of which can be empty.
 func (p ratPoly) times(q ratPoly) (product ratPoly) {
 	product = make(ratPoly, len(p)+len(q)-1)
 	for i := range product {

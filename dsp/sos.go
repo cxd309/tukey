@@ -47,7 +47,7 @@ func (s SOS) ZPK() (f ZPK, err error) {
 	}
 	f.Gain = poly.Product(gains)[0]
 
-	for slices.Contains(f.Zeros, 0) && slices.Contains(f.Poles, 0) { // a zeros and a pole at 0, which cancel
+	for slices.Contains(f.Zeros, 0) && slices.Contains(f.Poles, 0) { // a zero and a pole at 0, which cancel
 		zero, pole := slices.Index(f.Zeros, 0), slices.Index(f.Poles, 0)
 		f.Zeros = slices.Delete(f.Zeros, zero, zero+1)
 		f.Poles = slices.Delete(f.Poles, pole, pole+1)
@@ -70,7 +70,7 @@ func (s SOS) ZPK() (f ZPK, err error) {
 //
 // Units: b and a are dimensionless
 //
-// Returns: ErrInvalidSOS for no sections, a section with an a0 that isn't 1 or a NaN or infinite coefficnet,
+// Returns: ErrInvalidSOS for no sections, a section with an a0 that isn't 1 or a NaN or infinite coefficient,
 // or a b or a too large for a float64.
 //
 // Equivalent to:

@@ -429,6 +429,56 @@ func coherenceOutputs(v coherenceVector) (outputs []Output, err error) {
 	return
 }
 
+type lombscargleVector struct {
+	reference.Meta
+	Params struct {
+		X           []float64 `json:"x"`
+		Times       []float64 `json:"times"`
+		Frequencies []float64 `json:"frequencies"`
+		Scaling     string    `json:"scaling"`
+		FittedMean  bool      `json:"fitted_mean"`
+	} `json:"params"`
+	Output struct {
+		Power []float64 `json:"power"`
+	} `json:"output"`
+}
+
+// The lombscargle suites.
+// Measured: worst 4.5e-13 against SciPy, on under_one_cycle_fitted_mean, and 4.3e-12 against MATLAB, on gaps,
+// on both architectures.
+// Tolerance: about 20 times the worst.
+// MATLAB's worst is at half the sample rate, where the sine is 0 at every sample:
+// plomb divides its rounding error by almost nothing, where tukey leaves it out.
+// SciPy's is where the sine and the fitted mean are nearly alike, which magnifies rounding.
+// A fitted mean is SciPy only, as plomb has none.
+var (
+	lombscargleSciPySuite  = newSuite("LombScargle", reference.SourceSciPy, "lombscargle", tolerance(1e-11), lombscargleOutputs)
+	lombscargleMATLABSuite = newSuite("LombScargle", reference.SourceMATLAB, "lombscargle", tolerance(1e-10), lombscargleOutputs)
+)
+
+// lombscargleOutputs pairs dsp.LombScargle's power with a vector's.
+func lombscargleOutputs(v lombscargleVector) (outputs []Output, err error) {
+	p := v.Params
+	var opts []dsp.SpectralOption
+	switch p.Scaling {
+	case "density":
+	case "spectrum":
+		opts = append(opts, dsp.ScalingSpectrum())
+	case "normalized":
+		opts = append(opts, dsp.ScalingNormalized())
+	default:
+		return nil, fmt.Errorf("unknown scaling %q", p.Scaling)
+	}
+	if p.FittedMean {
+		opts = append(opts, dsp.FittedMean())
+	}
+	spectrum, err := dsp.LombScargle(p.X, p.Times, p.Frequencies, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return []Output{{Name: "power", Got: spectrum.Power, Want: v.Output.Power}}, nil
+}
+
 // powerOptions is a vector's scaling and NFFT as SpectralOptions.
 // An unknown scaling is left as the default, density.
 func powerOptions(scaling string, nfft *int) (opts []dsp.SpectralOption) {
