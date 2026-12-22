@@ -71,6 +71,86 @@ func STFT(x []float64, fs float64, window []float64, opts ...SpectralOption) (tf
 	return
 }
 
+// ISTFT returns the signal whose short-time Fourier transform is tf, sampled at fs Hz:
+// each segment transformed back, multiplied by window again and added up where segments overlap,
+// then divided by the sum of the squared windows at each sample.
+// If tf was changed so that overlapping segments disagree, that's the least-squares fit to them all.
+// fs, window and the overlap must be the same as those that created tf.
+// The FFT's length, and whether tf is two-sided are determined by tf.Frequencies.
+//
+//	w, err := window.Hann(256, window.Periodic())
+//	tf, err := dsp.STFT(x, fs, w)
+//	// change tf.Values
+//	y, err := dsp.ISTFT(tf, fs, w)
+//
+// x ends with the last segement, so it's shorter than the original signal if STFT dropped a partial one.
+// A sample at either end that window multiplies by about 0 is lost, and comes back as 0,
+// such as the first with a periodic Hann window.
+// Near the ends the window is small, so changes to tf are magnified there.
+// To avoid both, pad the signal with len(window) zeros at each end before STFT, and trim them off afterwards.
+//
+// Options:
+//   - Overlap sets how many samples neighbouring segments share, half the window by default
+//
+// Units:
+//   - fs is in Hz
+//   - window is dimensionless
+//   - tf.Frequencies are in Hz, tf.Times in seconds, and x is in the unit of tf.Values
+//
+// Returns:
+//   - ErrNotInvertible for a window and overlap that leave gaps between segments, where window is about 0
+//   - ErrSignalTooShort for a tf with no segments
+//   - ErrInvalidLength for:
+//     an empty window,
+//     a segment without one value for each of tf.Frequencies, or,
+//     a tf made with fewer sample per transform that the window has
+//   - ErrInvalidParameter for:
+//     an fs that isn't positive and finite,
+//     a NaN or infinite window tap,
+//     an Overlap that's negative or at least the window's length,
+//     tf.Frequencies that aren't an FFT's at fs, as from AtFrequencies, or,
+//     tf.Times whose spacing isn't the one that the window, overlap and fs give. They can be left out
+//   - ErrInvlaidOption for an option not in Overlap
+//
+// Equivalent to:
+//   - scipy.signal.istft(Zxx, fs, window, boundary=False), for Zxx divided by the window's sum and transposed
+//   - MATLAB x = istft(S, fs, Window=window, OverlapLength=noverlap, FFTLength=nfft, FrequencyRange="onesided"), with S transposed
+func ISTFT(tf TimeFrequency[complex128], fs float64, window []float64, opts ...SpectralOption) (x []float64, err error) {
+	// window stands in for the signal, as there isn't one to check
+	cfg, err := newSpectralConfig("ISTFT", window, fs, window, opts, optionOverlap)
+	if err != nil {
+		return nil, err
+	}
+	step := len(window) - cfg.overlap
+	if cfg.nfft, cfg.twoSided, err = binsOf(tf.Frequencies, fs); err != nil {
+		return nil, err
+	}
+	if err = checkInvertible(tf, fs, window, step, cfg.nfft); err != nil {
+		return nil, err
+	}
+	x = make([]float64, len(window)+(len(tf.Values)-1)*step)
+	weights := make([]float64, len(x))
+	for i, spectrum := range tf.Values {
+		segment, err := inverseBins(spectrum, cfg.nfft, cfg.twoSided)
+		if err != nil {
+			return nil, err
+		}
+		for n, w := range window {
+			x[i*step+n] += w * segment[n]
+			weights[i*step+n] += w * w
+		}
+	}
+	lost := lostWeight(window, step)
+	for n, weight := range weights {
+		if weight <= lost {
+			x[n] = 0
+			continue
+		}
+		x[n] /= weight
+	}
+	return
+}
+
 // Spectrogram returns the power spectrum of each segment of x, sampled at fs Hz:
 // x cut into segments of len(window) samples, half a window apart unless Overlap says,
 // each multiplied by window and transformed.
@@ -366,7 +446,7 @@ type TimeFrequency[T complex128 | float64] struct {
 	Values      [][]T     // Values[segment][frequency], in the unit its function says
 }
 
-// SpectralOption configures STFT, Spectrogram, Welch, Periodogram, CSD and Coherence.
+// SpectralOption configures STFT, ISTFT, Spectrogram, Welch, Periodogram, CSD and Coherence.
 // A function given an option that doesn't apply to it returns ErrInvalidOption.
 type SpectralOption func(*spectralConfig)
 
@@ -377,7 +457,7 @@ type Spectrum struct {
 }
 
 // Overlap sets how many samples neighbouring segments share, which is half the window by default.
-// It applies to STFT, Spectrogram, Welch, CSD and Coherence.
+// It applies to STFT, ISTFT, Spectrogram, Welch, CSD and Coherence.
 //
 // Units: n is a number of samples
 //
@@ -657,6 +737,85 @@ func transformBins(windowed [][]float64, nfft int, twoSided bool) (values [][]co
 		if err != nil {
 			return nil, err
 		}
+	}
+	return
+}
+
+// binsOf is the FFT length whose bins at fs are frequencies, and whether they're two-sided.
+func binsOf(frequencies []float64, fs float64) (nfft int, twoSided bool, err error) {
+	bins := len(frequencies)
+	for _, c := range []spectralConfig{{nfft: 2*bins - 2}, {nfft: 2*bins - 1}, {nfft: bins, twoSided: true}} {
+		if c.nfft < 1 {
+			continue
+		}
+		want, err := binFrequencies(c, fs)
+		if err != nil {
+			return 0, false, err
+		}
+		tolerance := 1e-3 * fs / float64(c.nfft) // a thousandth of a bin
+		if slices.EqualFunc(frequencies, want, func(f, w float64) bool {
+			return math.Abs(f-w) <= tolerance
+		}) {
+			return c.nfft, c.twoSided, nil
+		}
+	}
+	return 0, false, fmt.Errorf("%w: the %d frequencies aren't an FFT's at fs %g", ErrInvalidParameter, bins, fs)
+}
+
+// checkInvertible returns an error if tf can't be turned back into a signal,
+// for segments step samples apart, each transformed at length nfft.
+func checkInvertible(tf TimeFrequency[complex128], fs float64, window []float64, step, nfft int) (err error) {
+	if nfft < len(window) {
+		return fmt.Errorf("%w: transforms of length %d, shorter than the window's %d", ErrInvalidLength, nfft, len(window))
+	}
+	if len(tf.Values) == 0 {
+		return fmt.Errorf("%w: no segments", ErrSignalTooShort)
+	}
+	for i, spectrum := range tf.Values {
+		if len(spectrum) != len(tf.Frequencies) {
+			return fmt.Errorf("%w: segment %d has %d values for %d frequencies", ErrInvalidLength, i, len(spectrum), len(tf.Frequencies))
+		}
+	}
+	if len(tf.Times) > 1 {
+		if apart := (tf.Times[1] - tf.Times[0]) * fs; !(math.Abs(apart-float64(step)) < 0.5) {
+			return fmt.Errorf("%w: segments %g samples apart, but the window and overlap give %d", ErrInvalidParameter, apart, step)
+		}
+	}
+	if slices.Min(steadyWeights(window, step)) <= lostWeight(window, step) {
+		return fmt.Errorf("%w: segments %d samples apart leave gaps where the window is about 0", ErrNotInvertible, step)
+	}
+	return
+}
+
+// steadyWeights is the sum of the squared windows at each of the step samples between two segments's starts,
+// away from the signal's ends
+func steadyWeights(window []float64, step int) (weights []float64) {
+	weights = make([]float64, step)
+	for n, w := range window {
+		weights[n%step] += w * w
+	}
+	return
+}
+
+// lostWeight is the sum of squared windows at or below which a sample can't be recovered.
+// It's 2^-52 of the largest, where rounding is magnified about 7e7 times, to 1e-8 of the signal.
+func lostWeight(window []float64, step int) (weight float64) {
+	return 0x1p-52 * slices.Max(steadyWeights(window, step))
+}
+
+// inverseBins is the real segment whose FFT, of length nfft, is spectrum:
+// the non-negative frequencies, or every frequency if twoSided
+func inverseBins(spectrum []complex128, nfft int, twoSided bool) (segment []float64, err error) {
+	if !twoSided {
+		return fft.InverseReal(spectrum, nfft)
+	}
+	values, err := fft.Inverse(spectrum)
+	if err != nil {
+		return nil, err
+	}
+	segment = make([]float64, len(values))
+	for i, v := range values {
+		segment[i] = real(v)
 	}
 	return
 }

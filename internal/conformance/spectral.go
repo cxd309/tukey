@@ -14,14 +14,21 @@ type complexRows struct {
 	Im [][]float64 `json:"im"`
 }
 
-// flattened is the matrix as one slice, row by row, so it's compared at one scale.
-func (c complexRows) flattened() (values []complex128) {
+// rows is the matrix as complex values, one row per segment.
+func (c complexRows) rows() (values [][]complex128) {
+	values = make([][]complex128, len(c.Re))
 	for i, row := range c.Re {
+		values[i] = make([]complex128, len(row))
 		for j, re := range row {
-			values = append(values, complex(re, c.Im[i][j]))
+			values[i][j] = complex(re, c.Im[i][j])
 		}
 	}
 	return
+}
+
+// flattened is the matrix as one slice, row by row, so it's compared at one scale.
+func (c complexRows) flattened() (values []complex128) {
+	return slices.Concat(c.rows()...)
 }
 
 type stftVector struct {
@@ -136,6 +143,44 @@ func flattenedValues(values [][]complex128) (flat []complex128) {
 		flat = append(flat, row...)
 	}
 	return
+}
+
+type istftVector struct {
+	reference.Meta
+	Params struct {
+		Frequencies []float64   `json:"frequencies"`
+		Values      complexRows `json:"values"`
+		FS          float64     `json:"fs"`
+		Window      []float64   `json:"window"`
+		Overlap     int         `json:"overlap"`
+		NFFT        *int        `json:"nfft"`      // not passed on, as dsp.ISTFT works it out from the frequencies
+		TwoSided    bool        `json:"two_sided"` // nor is this
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// The istft suites.
+// Measured: worst 1.5e-13 against SciPy, on hann256_nfft512, and 4.3e-13 against MATLAB, on hann256, on arm64,
+// and 6.5e-13, on hann256, and 2.6e-13, on hann256_nfft512, on amd64.
+// Tolerance: about 15 times the worst.
+// The worst is at the ends of the periodic Hann cases, where dividing by a tiny window magnifies rounding.
+// SciPy and MATLAB differ from each other by as much there, and the other cases are within 4e-15.
+var (
+	istftSciPySuite  = newSuite("ISTFT", reference.SourceSciPy, "istft", tolerance(1e-11), istftOutputs)
+	istftMATLABSuite = newSuite("ISTFT", reference.SourceMATLAB, "istft", tolerance(1e-11), istftOutputs)
+)
+
+// istftOutputs pairs dsp.ISTFT's signal with a vector's.
+func istftOutputs(v istftVector) (outputs []Output, err error) {
+	p := v.Params
+	tf := dsp.TimeFrequency[complex128]{Frequencies: p.Frequencies, Values: p.Values.rows()}
+	x, err := dsp.ISTFT(tf, p.FS, p.Window, dsp.Overlap(p.Overlap))
+	if err != nil {
+		return nil, err
+	}
+	return []Output{{Name: "x", Got: x, Want: v.Output.X}}, nil
 }
 
 type spectrogramVector struct {

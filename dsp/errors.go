@@ -33,4 +33,6 @@ var (
 	ErrNoSteadyState = errors.New("dsp: filter has no steady state")
 	// ErrInvalidSamplePoints is sample points that aren't strictly increasing
 	ErrInvalidSamplePoints = errors.New("dsp: invalid sample points")
+	// ErrNotInvertible is a window and overlap that leave gaps no segment can fill, so STFT has no inverse
+	ErrNotInvertible = errors.New("dsp: not invertible")
 )
