@@ -125,7 +125,7 @@ and record what was measured and why in a comment beside the suite.
   | `ErrInvalidParameter` | a value outside its domain                                       |
   | `ErrInvalidOption`    | an option that's unknown or doesn't apply                        |
 
-  `dsp` adds its own for bands, orders, coefficients, zeros and poles, sections, filter state, steady state and sample points.
+  `dsp` adds its own for bands, orders, coefficients, zeros and poles, sections, filter state, steady state, sample points and an STFT with no inverse.
 - A bug inside tukey panics, with a clear message.
   Anything a caller can pass in returns an error rather than panicking.
 - Range checks are written so NaN fails them, e.g. `!(x > lo && x < hi)`.

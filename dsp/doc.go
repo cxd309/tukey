@@ -89,13 +89,21 @@
 //
 // # Spectral analysis
 //
-// Each takes the window as a slice, from tukey/window or anywhere, and its length is the segment length.
-//
 //	tukey                SciPy                MATLAB
 //	STFT                 stft                 spectrogram S
+//	ISTFT                istft                istft
 //	Spectrogram          spectrogram          spectrogram P
 //	Welch                welch                pwelch
 //	Periodogram          periodogram          periodogram
+//	CSD                  csd                  cpsd(y, x)
+//	Coherence            coherence            mscohere
+//	LombScargle          lombscargle          plomb
+//	ZoomFFT              zoom_fft             czt
+//	CZT                  czt                  czt
+//
+// Those that split the signal into segments take the window as a slice, from tukey/window or anywhere,
+// and its length is the segment length.
+// LombScargle is for samples at uneven times, and ZoomFFT for closely spaced frequencies in a narrow band.
 //
 // # Reductions and calculus
 //
@@ -132,7 +140,8 @@
 //   - band edges, w0 and cutoffs are fractions of Nyquist, same as SciPy and MATLAB,
 //     and HzToNyquist converts from Hz
 //   - Freqz and GroupDelay return w in rad/sample, and w first, where MATLAB returns the response first
-//   - the spectral functions work in Hz, given fs
+//   - the spectral functions work in Hz, given fs, or the sample times for LombScargle,
+//     except CZT, which takes points on the z-plane
 //
 // Filter design and filtering:
 //   - (b, a) loses digits as the order rises or the band narrows,
@@ -176,10 +185,18 @@
 //
 // Spectral analysis:
 //   - there's no default window or segment length, as together they set the trade-off between time and frequency resolution
-//   - there's no detrending by default, where SciPy's welch, spectrogram and periodogram subtract each segment's mean,
+//   - there's no detrending by default, where SciPy's welch, spectrogram, periodogram, csd and coherence
+//     subtract each segment's mean,
 //     so pass SegmentDetrend(DetrendConstant()) to match
 //   - TimeFrequency's Values are [segment][frequency], the transpose of SciPy's and MATLAB's
-//   - STFT isn't divided by the window's sum, where SciPy's stft is
+//   - STFT isn't divided by the window's sum, where SciPy's stft is, and ISTFT expects the same
+//   - CSD averages conj(X)·Y, same as SciPy, where MATLAB's cpsd averages X·conj(Y), so swap x and y to match
+//   - LombScargle subtracts the mean of x and gives a density in Hz by default, same as MATLAB's plomb,
+//     where SciPy's lombscargle does neither and takes frequencies in rad/s
+//   - ZoomFFT stops one step short of f2, same as SciPy's default, and keeps its accuracy at any length,
+//     where the error of SciPy's zoom_fft grows
+//   - CZT sums directly for a spiral, unless it's slight,
+//     where SciPy's czt loses accuracy, and all of it on a long enough one
 //   - TwoSided frequencies run from 0 up then negative, same as fft.Freq, where MATLAB's run up to fs
 //
 // Reductions:

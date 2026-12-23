@@ -25,20 +25,22 @@ What tukey has, and what's planned or not.
 | v1.3    | Resampling             | `UpFirDn` by polyphase filtering, `ResamplePoly`, `Decimate` with SciPy's and MATLAB's conventions, and `Resample` by the FFT                                    |
 | v1.4    | Conditioning           | extrapolation and step methods for `Interp1`, `MovMean`, `MovMax`, `MovMin` and `TrimMean`, with `Envelope`'s RMS, `Percentile` and peak prominences much faster |
 | v1.5    | Conversions            | every conversion between (b, a), sections, and zeros, poles and gain, with `ZPKFromBA`, `SOS.ZPK` and `SOS.BA`, and `Bilinear`, analog (b, a) to digital         |
+| v1.6    | Spectral analysis      | `ISTFT`, `CSD`, `Coherence`, `LombScargle` for uneven samples, `CZT`, and `ZoomFFT` for closely spaced frequencies in a narrow band                              |
 
 ## Planned
 
 Valuable, and planned as demand appears, in no particular order.
 
 - Filter design:
-  `FIRWin2`, a FIR design from any frequency response, and `KaiserOrd`, the order for a Kaiser-window design.
+  `FIRWin2`, a FIR design from any frequency response, `FIRLS`, the least-squares one,
+  and `KaiserOrd`, the order for a Kaiser-window design.
+- Signals:
+  `Unwrap`, which removes the jumps of 2π from a phase.
 - Interpolation:
   PCHIP, cubic spline and Makima curves for `Interp1`.
 - Resampling:
   padding modes beyond zeros and odd reflection for `ResamplePoly`, `DecimateFIR` and `UpFirDn`, such as SciPy's mean, line and wrap,
   and `Resample`'s spectral window.
-- Spectral analysis:
-  `ISTFT`, the inverse of `STFT`, and `CSD`, `Coherence` and `LombScargle`.
 - Waveforms:
   a complex `Chirp`, the same as SciPy's `chirp(complex=True)`.
 - MATLAB options not yet supported:

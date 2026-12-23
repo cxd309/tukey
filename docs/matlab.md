@@ -331,13 +331,21 @@ The noise functions take a length `n` rather than sample times.
 
 ### Spectral analysis
 
-| MATLAB                                              | tukey                                                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `[S, F, T] = spectrogram(x, w, noverlap, nfft, fs)` | `tf, err := dsp.STFT(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                               |
-| `spectrogram(x, w, noverlap, f, fs)`                | `tf, err := dsp.STFT(x, fs, w, dsp.Overlap(noverlap), dsp.AtFrequencies(f))`                         |
-| `[~, F, T, P] = spectrogram(..., 'power')`          | `tf, err := dsp.Spectrogram(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft), dsp.ScalingSpectrum())` |
-| `[pxx, f] = pwelch(x, w, noverlap, nfft, fs)`       | `psd, err := dsp.Welch(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                             |
-| `[pxx, f] = periodogram(x, w, nfft, fs)`            | `psd, err := dsp.Periodogram(x, fs, w, dsp.NFFT(nfft))`                                              |
+| MATLAB                                                                                                      | tukey                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `[S, F, T] = spectrogram(x, w, noverlap, nfft, fs)`                                                         | `tf, err := dsp.STFT(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                               |
+| `spectrogram(x, w, noverlap, f, fs)`                                                                        | `tf, err := dsp.STFT(x, fs, w, dsp.Overlap(noverlap), dsp.AtFrequencies(f))`                         |
+| `[~, F, T, P] = spectrogram(..., 'power')`                                                                  | `tf, err := dsp.Spectrogram(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft), dsp.ScalingSpectrum())` |
+| `[pxx, f] = pwelch(x, w, noverlap, nfft, fs)`                                                               | `psd, err := dsp.Welch(x, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                             |
+| `[pxx, f] = periodogram(x, w, nfft, fs)`                                                                    | `psd, err := dsp.Periodogram(x, fs, w, dsp.NFFT(nfft))`                                              |
+| `x = istft(S, fs, 'Window', w, 'OverlapLength', noverlap, 'FFTLength', nfft, 'FrequencyRange', 'onesided')` | `x, err := dsp.ISTFT(tf, fs, w, dsp.Overlap(noverlap))`                                              |
+| `[pxy, f] = cpsd(y, x, w, noverlap, nfft, fs)`                                                              | `f, pxy, err := dsp.CSD(x, y, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                         |
+| `[cxy, f] = mscohere(x, y, w, noverlap, nfft, fs)`                                                          | `f, cxy, err := dsp.Coherence(x, y, fs, w, dsp.Overlap(noverlap), dsp.NFFT(nfft))`                   |
+| `pxx = plomb(x, t, f)`                                                                                      | `psd, err := dsp.LombScargle(x, t, f)`                                                               |
+| `plomb(x, t, f, 'power')`                                                                                   | `psd, err := dsp.LombScargle(x, t, f, dsp.ScalingSpectrum())`                                        |
+| `plomb(x, t, f, 'normalized') * 2/(n-1)`                                                                    | `psd, err := dsp.LombScargle(x, t, f, dsp.ScalingNormalized())`                                      |
+| `czt(x, m, w, a)`                                                                                           | `values, err := dsp.CZT(x, m, w, a)`                                                                 |
+| `czt(x, m, exp(-2i*pi*(f2-f1)/(m*fs)), exp(2i*pi*f1/fs))`                                                   | `f, values, err := dsp.ZoomFFT(x, fs, f1, f2, m)`                                                    |
 
 Where MATLAB is given an integer n for its window, pass `window.Hamming(n)`, which matches MATLAB exactly.
 
@@ -348,7 +356,14 @@ Where MATLAB is given an integer n for its window, pass `window.Hamming(n)`, whi
 - The defaults are half-window overlap, an FFT the window's length, and no detrending.
 - `Values` are `[segment][frequency]`, the transpose of MATLAB's `S` and `P`.
 - Two-sided frequencies run from 0 up then negative, the same as `fft.Freq`, where MATLAB's run up to fs.
-- `AverageMedian()` and `SegmentDetrend` add a median average and per-segment detrending, which `pwelch` doesn't have.
+- `AverageMedian()` and `SegmentDetrend` add a median average and per-segment detrending, which `pwelch` and `cpsd` don't have.
+- `CSD` averages conj(X)·Y, where `cpsd` averages X·conj(Y), so swap x and y, or the phase has the opposite sign.
+- `ISTFT` finds the FFT's length, and whether the transform is two-sided, from `tf.Frequencies`.
+- `LombScargle` always takes the frequencies, where `plomb` can choose them.
+  `ScalingNormalized()` is a share of the variance, from 0 to 1, where `plomb`'s `'normalized'` goes up to (n-1)/2.
+  `FittedMean()` fits the mean along with each sine, which `plomb` doesn't have.
+- `ZoomFFT` takes the band in Hz and returns its frequencies, and is more accurate than `czt` for a narrow band.
+- `CZT` always needs `m`, `w` and `a`, which `czt` has defaults for.
 
 ### Reductions and calculus
 
