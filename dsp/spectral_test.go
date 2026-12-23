@@ -366,3 +366,330 @@ func TestWelchMedianOfNonFinite(t *testing.T) {
 		}
 	}
 }
+
+// A signal's cross spectrum with itself is its power spectrum, exactly, whatever the options.
+func TestCSDWithItselfIsWelch(t *testing.T) {
+	x, win := noise(1000, 14), hann(t, 64)
+	cases := []struct {
+		name string
+		opts []SpectralOption
+	}{
+		{"defaults", nil},
+		{"median", []SpectralOption{AverageMedian()}},
+		{"spectrum", []SpectralOption{ScalingSpectrum()}},
+		{"two-sided, odd NFFT", []SpectralOption{TwoSided(), NFFT(75)}},
+		{"detrended, overlap 10", []SpectralOption{SegmentDetrend(DetrendLinear()), Overlap(10)}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			want, err := Welch(x, 50, win, c.opts...)
+			require.NoError(t, err)
+			frequencies, pxx, err := CSD(x, x, 50, win, c.opts...)
+			require.NoError(t, err)
+			assert.Equal(t, want.Frequencies, frequencies)
+			require.Len(t, pxx, len(want.Power))
+			for k, p := range want.Power {
+				assert.Equal(t, complex(p, 0), pxx[k], "bin %d", k)
+			}
+		})
+	}
+}
+
+// Swapping x and y conjugates the cross spectrum, exactly.
+func TestCSDSwapped(t *testing.T) {
+	x, y, win := noise(500, 15), noise(500, 16), hann(t, 64)
+	for name, average := range map[string]SpectralOption{"mean": AverageMean(), "median": AverageMedian()} {
+		t.Run(name, func(t *testing.T) {
+			_, pxy, err := CSD(x, y, 1, win, average)
+			require.NoError(t, err)
+			_, pyx, err := CSD(y, x, 1, win, average)
+			require.NoError(t, err)
+			for k := range pxy {
+				assert.Equal(t, pxy[k], cmplx.Conj(pyx[k]), "bin %d", k)
+			}
+		})
+	}
+}
+
+// Two sines on a bin, with y an eighth of a cycle behind x:
+// with ScalingSpectrum the size is half the product of their amplitudes, and the phase is -π/4.
+func TestCSDSinePhase(t *testing.T) {
+	const fs, frequency, lag = 64.0, 8.0, math.Pi / 4
+	x, y := make([]float64, 640), make([]float64, 640)
+	for i := range x {
+		angle := 2 * math.Pi * frequency * float64(i) / fs
+		x[i], y[i] = 3*math.Sin(angle), 5*math.Sin(angle-lag)
+	}
+	frequencies, pxy, err := CSD(x, y, fs, hann(t, 64), ScalingSpectrum())
+	require.NoError(t, err)
+	assert.Equal(t, frequency, frequencies[8])
+	assert.InDelta(t, 3*5/2.0, cmplx.Abs(pxy[8]), 1e-12)
+	assert.InDelta(t, -lag, cmplx.Phase(pxy[8]), 1e-12)
+}
+
+// If y is x plus as much unrelated noise again, x explains half of y's power, so the coherence is about 1/2.
+// If y is only noise it's about 1/n, for n separate segments.
+func TestCoherenceOfNoise(t *testing.T) {
+	const segments, length = 400, 64
+	x, unrelated, win := noise(segments*length, 17), noise(segments*length, 18), hann(t, length)
+	mixed := make([]float64, len(x))
+	for i := range x {
+		mixed[i] = x[i] + unrelated[i]
+	}
+	cases := []struct {
+		name        string
+		y           []float64
+		want, delta float64
+	}{
+		{"half explained", mixed, 0.5, 0.03},
+		{"unrelated", unrelated, 1.0 / segments, 0.6 / segments},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, cxy, err := Coherence(x, c.y, 1, win, Overlap(0))
+			require.NoError(t, err)
+			require.Len(t, cxy, length/2+1)
+			mean, err := Mean(cxy)
+			require.NoError(t, err)
+			assert.InDelta(t, c.want, mean, c.delta)
+		})
+	}
+}
+
+// A scaled copy is fully explained, and so is anything over one segment, where there's nothing to average.
+// Rounding never takes the coherence past 1,
+// and signals so small that the product of their powers would underflow still give it.
+func TestCoherenceIsOne(t *testing.T) {
+	x, win := noise(2000, 19), hann(t, 64)
+	scaled := func(gain float64) (y []float64) {
+		y = make([]float64, len(x))
+		for i, v := range x {
+			y[i] = gain * v
+		}
+		return
+	}
+	cases := []struct {
+		name string
+		x, y []float64
+	}{
+		{"itself", x, x},
+		{"scaled", x, scaled(-0.3)},
+		{"tiny", scaled(1e-100), scaled(3e-100)},
+		{"one segment", x[:64], noise(64, 20)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, cxy, err := Coherence(c.x, c.y, 1, win)
+			require.NoError(t, err)
+			for k, v := range cxy {
+				assert.InDelta(t, 1, v, 1e-12, "bin %d", k)
+				assert.LessOrEqual(t, v, 1.0, "bin %d", k)
+			}
+		})
+	}
+}
+
+// With no power in one of the signals there's nothing to explain, so every bin is NaN, same as SciPy.
+func TestCoherenceOfZeros(t *testing.T) {
+	x, zeros, win := noise(200, 21), make([]float64, 200), hann(t, 32)
+	for name, pair := range map[string][2][]float64{"x": {zeros, x}, "y": {x, zeros}} {
+		t.Run(name, func(t *testing.T) {
+			_, cxy, err := Coherence(pair[0], pair[1], 1, win)
+			require.NoError(t, err)
+			for k, v := range cxy {
+				assert.True(t, math.IsNaN(v), "bin %d: %g", k, v)
+			}
+		})
+	}
+}
+
+// CSD and Coherence check the same things in the same way, apart from the options each accepts.
+func TestCrossSpectraInvalid(t *testing.T) {
+	csd := func(x, y []float64, fs float64, window []float64, opts ...SpectralOption) error {
+		frequencies, pxy, err := CSD(x, y, fs, window, opts...)
+		assert.Nil(t, frequencies)
+		assert.Nil(t, pxy)
+		return err
+	}
+	coherence := func(x, y []float64, fs float64, window []float64, opts ...SpectralOption) error {
+		frequencies, cxy, err := Coherence(x, y, fs, window, opts...)
+		assert.Nil(t, frequencies)
+		assert.Nil(t, cxy)
+		return err
+	}
+	x, win := ramp(16), []float64{1, 1, 1, 1}
+	for name, call := range map[string]func(x, y []float64, fs float64, window []float64, opts ...SpectralOption) error{"CSD": csd, "Coherence": coherence} {
+		t.Run(name, func(t *testing.T) {
+			assert.ErrorIs(t, call(x, x[:15], 1, win), ErrInvalidLength, "y shorter than x")
+			assert.ErrorIs(t, call(x[:15], x, 1, win), ErrInvalidLength, "y longer than x")
+			assert.ErrorIs(t, call(x, x, 1, nil), ErrInvalidLength, "empty window")
+			assert.ErrorIs(t, call(x, x, 1, win, NFFT(3)), ErrInvalidLength, "NFFT shorter than the window")
+			assert.ErrorIs(t, call(x[:3], x[:3], 1, win), ErrSignalTooShort, "window longer than x")
+			assert.ErrorIs(t, call(x, x, 0, win), ErrInvalidParameter, "zero fs")
+			assert.ErrorIs(t, call(x, x, 1, []float64{1, math.NaN(), 1, 1}), ErrInvalidParameter, "NaN in the window")
+			assert.ErrorIs(t, call(x, x, 1, win, Overlap(4)), ErrInvalidParameter, "overlap of the whole window")
+			assert.ErrorIs(t, call(x, x, 1, win, AtFrequencies([]float64{0.1})), ErrInvalidOption, "AtFrequencies")
+		})
+	}
+	for name, option := range map[string]SpectralOption{
+		"TwoSided": TwoSided(), "ScalingDensity": ScalingDensity(), "ScalingSpectrum": ScalingSpectrum(),
+		"AverageMean": AverageMean(), "AverageMedian": AverageMedian(),
+	} {
+		assert.ErrorIs(t, coherence(x, x, 1, win, option), ErrInvalidOption, "%s on Coherence", name)
+	}
+}
+
+// ISTFT undoes STFT, working out NFFT and TwoSided from the frequencies.
+// A sample that's only ever multiplied by 0 comes back as exactly 0, and a dropped partial segment is left off.
+func TestISTFTRoundTrip(t *testing.T) {
+	x := noise(1000, 22)
+	boxcar := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+	cases := []struct {
+		name    string
+		window  []float64
+		overlap []SpectralOption // for both
+		opts    []SpectralOption // for STFT only
+		length  int
+		lost    []int
+	}{
+		{"periodic Hann", hann(t, 64), nil, nil, 992, []int{0}},
+		{"odd window", hann(t, 65), []SpectralOption{Overlap(40)}, nil, 990, []int{0}},
+		{"even NFFT", hann(t, 64), nil, []SpectralOption{NFFT(100)}, 992, []int{0}},
+		{"odd NFFT", hann(t, 64), nil, []SpectralOption{NFFT(75)}, 992, []int{0}},
+		{"two-sided", hann(t, 64), nil, []SpectralOption{TwoSided()}, 992, []int{0}},
+		{"two-sided, odd NFFT", hann(t, 64), nil, []SpectralOption{TwoSided(), NFFT(75)}, 992, []int{0}},
+		{"no overlap", boxcar, []SpectralOption{Overlap(0)}, nil, 1000, nil},
+		{"window whose taps cancel", []float64{1, -1, -1, 1}, nil, nil, 1000, nil},
+		{"window of one sample", []float64{2}, nil, nil, 1000, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tf, err := STFT(x, 50, c.window, slices.Concat(c.overlap, c.opts)...)
+			require.NoError(t, err)
+			got, err := ISTFT(tf, 50, c.window, c.overlap...)
+			require.NoError(t, err)
+			require.Len(t, got, c.length)
+			want := slices.Clone(x[:c.length])
+			for _, i := range c.lost {
+				want[i] = 0
+				assert.Zero(t, got[i], "sample %d", i)
+			}
+			assert.InDeltaSlice(t, want, got, 1e-11)
+		})
+	}
+}
+
+// Padding with a window of zeros at each end, as the doc comment advises, brings every sample back to rounding.
+func TestISTFTPadded(t *testing.T) {
+	x, win := noise(500, 23), hann(t, 64)
+	padding := make([]float64, len(win))
+	tf, err := STFT(slices.Concat(padding, x, padding), 1, win)
+	require.NoError(t, err)
+	got, err := ISTFT(tf, 1, win)
+	require.NoError(t, err)
+	assert.InDeltaSlice(t, x, got[len(win):len(win)+len(x)], 1e-14)
+}
+
+// For a changed transform, no signal's STFT is closer to it than the result's.
+// So what's left over has no part along the STFT of any other signal.
+func TestISTFTLeastSquares(t *testing.T) {
+	const length = 32 * 9
+	win := hann(t, 64)
+	changed, err := STFT(noise(length, 24), 1, win, TwoSided())
+	require.NoError(t, err)
+	gains := noise(len(changed.Values)*len(win), 25)
+	for i, spectrum := range changed.Values {
+		for k := range spectrum {
+			spectrum[k] *= complex(gains[i*len(win)+k], 0)
+		}
+	}
+	x, err := ISTFT(changed, 1, win)
+	require.NoError(t, err)
+	nearest, err := STFT(x, 1, win, TwoSided())
+	require.NoError(t, err)
+	other, err := STFT(noise(length, 26), 1, win, TwoSided())
+	require.NoError(t, err)
+
+	var along, left, size float64
+	for i, spectrum := range changed.Values {
+		for k, v := range spectrum {
+			difference := v - nearest.Values[i][k]
+			along += real(cmplx.Conj(other.Values[i][k]) * difference)
+			left += real(difference)*real(difference) + imag(difference)*imag(difference)
+			size += real(other.Values[i][k])*real(other.Values[i][k]) + imag(other.Values[i][k])*imag(other.Values[i][k])
+		}
+	}
+	scale := math.Sqrt(left * size)
+	assert.Greater(t, scale, 0.01, "the change should leave segments that disagree")
+	assert.InDelta(t, 0, along/scale, 1e-12)
+}
+
+// tf.Times are only checked if they're there, and neither tf nor window is changed.
+func TestISTFTInputs(t *testing.T) {
+	x, win := noise(300, 27), hann(t, 32)
+	tf, err := STFT(x, 10, win)
+	require.NoError(t, err)
+	want, err := ISTFT(tf, 10, win)
+	require.NoError(t, err)
+
+	again, err := STFT(x, 10, win)
+	require.NoError(t, err)
+	assert.Equal(t, again, tf)
+	assert.Equal(t, hann(t, 32), win)
+
+	tf.Times = nil
+	got, err := ISTFT(tf, 10, win)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
+func TestISTFTInvalid(t *testing.T) {
+	x, win, boxcar := noise(64, 28), hann(t, 8), []float64{1, 1, 1, 1, 1, 1, 1, 1}
+	transform := func(window []float64, opts ...SpectralOption) (tf TimeFrequency[complex128]) {
+		tf, err := STFT(x, 10, window, opts...)
+		require.NoError(t, err)
+		return
+	}
+	noSegments, shortSegment, longSegment := transform(win), transform(win), transform(win)
+	noSegments.Values, noSegments.Times = nil, nil
+	shortSegment.Values[2] = shortSegment.Values[2][:4]
+	longSegment.Values[2] = append(longSegment.Values[2], 0)
+	nanTimes := transform(win)
+	nanTimes.Times[1] = math.NaN()
+
+	cases := []struct {
+		name   string
+		tf     TimeFrequency[complex128]
+		fs     float64
+		window []float64
+		opts   []SpectralOption
+		want   error
+	}{
+		{"gaps between Hann windows", transform(win, Overlap(0)), 10, win, []SpectralOption{Overlap(0)}, ErrNotInvertible},
+		{"window of zeros", transform(win), 10, make([]float64, 8), nil, ErrNotInvertible},
+		{"no segments", noSegments, 10, win, nil, ErrSignalTooShort},
+		{"empty window", transform(win), 10, nil, nil, ErrInvalidLength},
+		{"segment with too few values", shortSegment, 10, win, nil, ErrInvalidLength},
+		{"segment with too many values", longSegment, 10, win, nil, ErrInvalidLength},
+		{"window longer than the transforms", transform(win), 10, hann(t, 16), []SpectralOption{Overlap(12)}, ErrInvalidLength},
+		{"zero fs", transform(win), 0, win, nil, ErrInvalidParameter},
+		{"NaN fs", transform(win), math.NaN(), win, nil, ErrInvalidParameter},
+		{"NaN in the window", transform(win), 10, []float64{1, 1, 1, math.NaN(), 1, 1, 1, 1}, nil, ErrInvalidParameter},
+		{"negative overlap", transform(win), 10, win, []SpectralOption{Overlap(-1)}, ErrInvalidParameter},
+		{"overlap of the whole window", transform(win), 10, win, []SpectralOption{Overlap(8)}, ErrInvalidParameter},
+		{"another fs", transform(win), 11, win, nil, ErrInvalidParameter},
+		{"another overlap", transform(boxcar, Overlap(6)), 10, boxcar, nil, ErrInvalidParameter},
+		{"NaN times", nanTimes, 10, win, nil, ErrInvalidParameter},
+		{"AtFrequencies", transform(win, AtFrequencies([]float64{1, 1.5, 2})), 10, win, nil, ErrInvalidParameter},
+		{"empty tf", TimeFrequency[complex128]{}, 10, win, nil, ErrInvalidParameter},
+		{"NFFT", transform(win), 10, win, []SpectralOption{NFFT(8)}, ErrInvalidOption},
+		{"TwoSided", transform(win), 10, win, []SpectralOption{TwoSided()}, ErrInvalidOption},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := ISTFT(c.tf, c.fs, c.window, c.opts...)
+			assert.ErrorIs(t, err, c.want)
+			assert.Nil(t, got)
+		})
+	}
+}

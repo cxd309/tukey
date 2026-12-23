@@ -281,26 +281,43 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 
 ### Spectral analysis
 
-| SciPy                                                                               | tukey                                                            |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `stft(x, fs, window=w, nperseg=len(w), boundary=None, padded=False, detrend=False)` | `tf, err := dsp.STFT(x, fs, w)`, which isn't divided by `sum(w)` |
-| `spectrogram(x, fs, window=w, nperseg=len(w), detrend=False)`                       | `tf, err := dsp.Spectrogram(x, fs, w)`                           |
-| `welch(x, fs, window=w, nperseg=len(w), detrend=False)`                             | `psd, err := dsp.Welch(x, fs, w)`                                |
-| `welch(x, fs, ...)`, with its default `detrend='constant'`                          | `dsp.Welch(x, fs, w, dsp.SegmentDetrend(dsp.DetrendConstant()))` |
-| `periodogram(x, fs, window=w, detrend=False)`                                       | `psd, err := dsp.Periodogram(x, fs, w)`                          |
-| `noverlap=n`, `nfft=n`                                                              | `dsp.Overlap(n)`, `dsp.NFFT(n)`                                  |
-| `scaling='spectrum'`                                                                | `dsp.ScalingSpectrum()`                                          |
-| `average='median'`                                                                  | `dsp.AverageMedian()`                                            |
-| `return_onesided=False`                                                             | `dsp.TwoSided()`                                                 |
+| SciPy                                                                               | tukey                                                               |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `stft(x, fs, window=w, nperseg=len(w), boundary=None, padded=False, detrend=False)` | `tf, err := dsp.STFT(x, fs, w)`, which isn't divided by `sum(w)`    |
+| `spectrogram(x, fs, window=w, nperseg=len(w), detrend=False)`                       | `tf, err := dsp.Spectrogram(x, fs, w)`                              |
+| `welch(x, fs, window=w, nperseg=len(w), detrend=False)`                             | `psd, err := dsp.Welch(x, fs, w)`                                   |
+| `welch(x, fs, ...)`, with its default `detrend='constant'`                          | `dsp.Welch(x, fs, w, dsp.SegmentDetrend(dsp.DetrendConstant()))`    |
+| `periodogram(x, fs, window=w, detrend=False)`                                       | `psd, err := dsp.Periodogram(x, fs, w)`                             |
+| `noverlap=n`, `nfft=n`                                                              | `dsp.Overlap(n)`, `dsp.NFFT(n)`                                     |
+| `scaling='spectrum'`                                                                | `dsp.ScalingSpectrum()`                                             |
+| `average='median'`                                                                  | `dsp.AverageMedian()`                                               |
+| `return_onesided=False`                                                             | `dsp.TwoSided()`                                                    |
+| `istft(Zxx, fs, window=w, nperseg=len(w), boundary=False)`                          | `x, err := dsp.ISTFT(tf, fs, w)`, with `tf` not divided by `sum(w)` |
+| `csd(x, y, fs, window=w, nperseg=len(w), detrend=False)`                            | `f, pxy, err := dsp.CSD(x, y, fs, w)`                               |
+| `coherence(x, y, fs, window=w, nperseg=len(w), detrend=False)`                      | `f, cxy, err := dsp.Coherence(x, y, fs, w)`                         |
+| `lombscargle(t, x - x.mean(), 2*pi*f) * 2/n`                                        | `psd, err := dsp.LombScargle(x, t, f, dsp.ScalingSpectrum())`       |
+| `lombscargle(t, x - x.mean(), 2*pi*f, normalize=True)`                              | `psd, err := dsp.LombScargle(x, t, f, dsp.ScalingNormalized())`     |
+| `floating_mean=True`                                                                | `dsp.FittedMean()`                                                  |
+| `zoom_fft(x, [f1, f2], m, fs=fs)`                                                   | `f, values, err := dsp.ZoomFFT(x, fs, f1, f2, m)`                   |
+| `czt(x, m, w, a)`                                                                   | `values, err := dsp.CZT(x, m, w, a)`                                |
 
 #### Differences to note:
 
 - There's no default window or segment length, where SciPy defaults to a 256-sample Hann window.
   Pass the window, its length is the segment length.
-- There's no detrending by default, where `welch`, `spectrogram` and `periodogram` subtract each segment's mean.
+- There's no detrending by default, where `welch`, `spectrogram`, `periodogram`, `csd` and `coherence` subtract each segment's mean.
 - `STFT` isn't divided by the window's sum, so multiply SciPy's `stft` by `sum(w)` to compare.
   It doesn't pad the signal, so a partial last segment is dropped.
 - `Values` are `[segment][frequency]`, the transpose of SciPy's.
+- `ISTFT` takes what `STFT` gives, so divide neither by the window's sum.
+  A window and overlap that leave gaps between segments are an error, `ErrNotInvertible`, where `istft` warns.
+- `LombScargle` takes the samples first and then their times, with frequencies in Hz, where `lombscargle` takes rad/s.
+  It subtracts the mean itself, and gives a power density by default, which `lombscargle` doesn't have.
+  `weights` aren't supported.
+- `ZoomFFT` and `CZT` always need `m`, where SciPy defaults to `len(x)`, and `ZoomFFT` has no `endpoint`.
+- `ZoomFFT` stays accurate at any length, where the error of `zoom_fft` grows.
+- `CZT` sums a spiral directly unless it's slight, which takes longer but is accurate, where `czt` can be wrong by any amount.
+  [Accuracy](accuracy.md#where-scipy-is-off) has the figures.
 
 ### Reductions and calculus
 

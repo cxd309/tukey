@@ -232,6 +232,21 @@ Against MATLAB, its large factors are in [the difficult filters](#the-difficult-
 | `Spectrogram`           | 7.3e-16       | 7.3e-16        |
 | `Welch`                 | 1.1e-15       | 1.3e-15        |
 | `Periodogram`           | 1.1e-15       | 5.0e-16        |
+| `ISTFT`                 | 6.5e-13       | 4.3e-13        |
+| `CSD`                   | 9.0e-16       | 3.5e-16        |
+| `Coherence`             | 7.7e-15       | 4.7e-15        |
+| `LombScargle`           | 4.5e-13       | 4.3e-12        |
+| `ZoomFFT`               | 4.5e-15 *     | 7.9e-12        |
+| `CZT`                   | 3.1e-14 *     | 3.3e-12        |
+
+`ISTFT`'s worst is at the ends of a signal under a periodic Hann window, where dividing by a tiny window magnifies rounding.
+SciPy and MATLAB differ from each other by as much there, and the other cases are within 4e-15.
+`Coherence`'s is relative to the largest coherence, which is small for unrelated signals.
+`LombScargle`'s worst against SciPy is with a fitted mean and less than a cycle in the whole signal,
+where the sine and the mean are nearly alike.
+
+Over the whole unit circle, `ZoomFFT` is within 1.1e-15 of `fft.Forward` at 100,003 points.
+`CZT` is given `w` already rounded, which is multiplied by up to len(x)·m, so it's 2.4e-8 off there, about the same as SciPy's.
 
 ### Reductions
 
@@ -302,6 +317,10 @@ These are why some comparisons are against the exact answer.
   1.8e-10 and 1.2e-10 off over ten seconds of audio.
 - `numpy.sinc` rounds π·x before the sine, 3.5e-10 off near x = 10^6 relative to the value there.
 - `diric` rounds n·x/2 before the sine, and returns exactly ±1 near its peaks, up to 2.4e-9 off there and 1.2e-7 near x = 10^6.
+- `zoom_fft` rounds its frequency step, so its error grows with the length, to about 3e-11 at 100,003 points.
+- `czt` multiplies by a chirp that grows or shrinks enormously for a spiral, and the FFT's rounding swamps the smaller values.
+  With 1,000 samples and 1,000 points, a radius that falls by a tenth along the way puts the worst value off by 4e6 times its own size,
+  and one that halves, by 10^133 times.
 - `sawtooth` at width 1 gives NaN for a tiny negative t, where its `%` rounds up to 2π.
 
 ## Where MATLAB is off
@@ -325,6 +344,8 @@ These set the larger figures against MATLAB.
 - The RMS `envelope` is 4.5e-15 from the exactly summed answer, where `Envelope` is within 1e-15 of it.
 - `findsignal` rounds at the scale of the sums of squares, so its perfect matches can be up to 2^-29 rather than 0.
 - `spectrogram` at a frequency vector is 2.4e-13 from the exact sums, even at the FFT's own bins.
+- `plomb` divides rounding error by almost nothing where the sine is 0 at every sample, 4.3e-12 off at half an even sample rate.
+- `czt` is 3.3e-12 off the exact sum over an arc of 500 points, and 7.9e-12 off for a spectrum every 0.002 Hz from 49 to 51 Hz.
 - `chirp` loses digits as its phase grows, the same as SciPy's, 1.3e-10 off over ten seconds of audio,
   and 8.0e-14 at worst over a single sweep.
 - `diric` rounds n·x/2 the same as SciPy's, 1.2e-7 off near x = 10^6, and within 3.8e-14 away from its peaks and large x.

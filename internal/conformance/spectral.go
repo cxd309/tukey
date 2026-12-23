@@ -14,14 +14,21 @@ type complexRows struct {
 	Im [][]float64 `json:"im"`
 }
 
-// flattened is the matrix as one slice, row by row, so it's compared at one scale.
-func (c complexRows) flattened() (values []complex128) {
+// rows is the matrix as complex values, one row per segment.
+func (c complexRows) rows() (values [][]complex128) {
+	values = make([][]complex128, len(c.Re))
 	for i, row := range c.Re {
+		values[i] = make([]complex128, len(row))
 		for j, re := range row {
-			values = append(values, complex(re, c.Im[i][j]))
+			values[i][j] = complex(re, c.Im[i][j])
 		}
 	}
 	return
+}
+
+// flattened is the matrix as one slice, row by row, so it's compared at one scale.
+func (c complexRows) flattened() (values []complex128) {
+	return slices.Concat(c.rows()...)
 }
 
 type stftVector struct {
@@ -63,21 +70,26 @@ func stftOutputs(v stftVector) (outputs []Output, err error) {
 	if err != nil {
 		return nil, err
 	}
-	frequencies := tf.Frequencies
-	if p.TwoSided && v.Output.Frequencies[len(v.Output.Frequencies)-1] > p.FS/2 {
-		// MATLAB labels the upper half above Nyquist, where tukey and SciPy label it negative
-		frequencies = make([]float64, len(tf.Frequencies))
-		for i, f := range tf.Frequencies {
-			if f < 0 {
-				f += p.FS
-			}
-			frequencies[i] = f
-		}
-	}
 	outputs = []Output{
-		{Name: "frequencies", Got: frequencies, Want: v.Output.Frequencies},
+		{Name: "frequencies", Got: labelledAs(v.Output.Frequencies, tf.Frequencies, p.FS), Want: v.Output.Frequencies},
 		{Name: "times", Got: tf.Times, Want: v.Output.Times},
 		{Name: "values", GotComplex: flattenedValues(tf.Values), WantComplex: v.Output.Values.flattened()},
+	}
+	return
+}
+
+// labelledAs is frequencies with the negative ones moved up by fs, if want labels them that way.
+// MATLAB labels a two-sided spectrum's upper half above Nyquist, where tukey and SciPy label it negative.
+func labelledAs(want, frequencies []float64, fs float64) (labelled []float64) {
+	if want[len(want)-1] <= fs/2 {
+		return frequencies
+	}
+	labelled = make([]float64, len(frequencies))
+	for i, f := range frequencies {
+		if f < 0 {
+			f += fs
+		}
+		labelled[i] = f
 	}
 	return
 }
@@ -131,6 +143,44 @@ func flattenedValues(values [][]complex128) (flat []complex128) {
 		flat = append(flat, row...)
 	}
 	return
+}
+
+type istftVector struct {
+	reference.Meta
+	Params struct {
+		Frequencies []float64   `json:"frequencies"`
+		Values      complexRows `json:"values"`
+		FS          float64     `json:"fs"`
+		Window      []float64   `json:"window"`
+		Overlap     int         `json:"overlap"`
+		NFFT        *int        `json:"nfft"`      // not passed on, as dsp.ISTFT works it out from the frequencies
+		TwoSided    bool        `json:"two_sided"` // nor is this
+	} `json:"params"`
+	Output struct {
+		X []float64 `json:"x"`
+	} `json:"output"`
+}
+
+// The istft suites.
+// Measured: worst 1.5e-13 against SciPy, on hann256_nfft512, and 4.3e-13 against MATLAB, on hann256, on arm64,
+// and 6.5e-13, on hann256, and 2.6e-13, on hann256_nfft512, on amd64.
+// Tolerance: about 15 times the worst.
+// The worst is at the ends of the periodic Hann cases, where dividing by a tiny window magnifies rounding.
+// SciPy and MATLAB differ from each other by as much there, and the other cases are within 4e-15.
+var (
+	istftSciPySuite  = newSuite("ISTFT", reference.SourceSciPy, "istft", tolerance(1e-11), istftOutputs)
+	istftMATLABSuite = newSuite("ISTFT", reference.SourceMATLAB, "istft", tolerance(1e-11), istftOutputs)
+)
+
+// istftOutputs pairs dsp.ISTFT's signal with a vector's.
+func istftOutputs(v istftVector) (outputs []Output, err error) {
+	p := v.Params
+	tf := dsp.TimeFrequency[complex128]{Frequencies: p.Frequencies, Values: p.Values.rows()}
+	x, err := dsp.ISTFT(tf, p.FS, p.Window, dsp.Overlap(p.Overlap))
+	if err != nil {
+		return nil, err
+	}
+	return []Output{{Name: "x", Got: x, Want: v.Output.X}}, nil
 }
 
 type spectrogramVector struct {
@@ -206,23 +256,12 @@ var (
 // welchOutputs pairs dsp.Welch's frequencies and power with a vector's.
 func welchOutputs(v welchVector) (outputs []Output, err error) {
 	p := v.Params
-	opts := append(powerOptions(p.Scaling, p.NFFT), dsp.Overlap(p.Overlap))
-	switch p.Average {
-	case "mean":
-	case "median":
-		opts = append(opts, dsp.AverageMedian())
-	default:
-		return nil, fmt.Errorf("unknown average %q", p.Average)
+	opts, err := averagedOptions(p.Average, p.Detrend)
+	if err != nil {
+		return nil, err
 	}
-	switch p.Detrend {
-	case "none":
-	case "constant":
-		opts = append(opts, dsp.SegmentDetrend(dsp.DetrendConstant()))
-	case "linear":
-		opts = append(opts, dsp.SegmentDetrend(dsp.DetrendLinear()))
-	default:
-		return nil, fmt.Errorf("unknown detrend %q", p.Detrend)
-	}
+	opts = append(opts, powerOptions(p.Scaling, p.NFFT)...)
+	opts = append(opts, dsp.Overlap(p.Overlap))
 	spectrum, err := dsp.Welch(p.X, p.FS, p.Window, opts...)
 	if err != nil {
 		return nil, err
@@ -272,6 +311,174 @@ func periodogramOutputs(v periodogramVector) (outputs []Output, err error) {
 	return
 }
 
+type csdVector struct {
+	reference.Meta
+	Params struct {
+		X        []float64 `json:"x"`
+		Y        []float64 `json:"y"`
+		FS       float64   `json:"fs"`
+		Window   []float64 `json:"window"`
+		Overlap  int       `json:"overlap"`
+		NFFT     *int      `json:"nfft"`
+		Scaling  string    `json:"scaling"`
+		Average  string    `json:"average"`
+		Detrend  string    `json:"detrend"`
+		TwoSided bool      `json:"two_sided"`
+	} `json:"params"`
+	Output struct {
+		Frequencies []float64 `json:"frequencies"`
+		Values      struct {
+			Re []float64 `json:"re"`
+			Im []float64 `json:"im"`
+		} `json:"values"`
+	} `json:"output"`
+}
+
+// The csd suites.
+// Measured: worst 4 ULP, 9.0e-16, against SciPy, on median on arm64, and 8.0e-16, on hamming255_nfft301, on amd64,
+// and 2 ULP, 3.5e-16, against MATLAB, on hann256 and twosided.
+// Tolerance: about 10 times the worst.
+// MATLAB's cpsd averages X·conj(Y), where tukey and SciPy average conj(X)·Y, so its values are conjugated first.
+// The median average and per-segment detrending are SciPy only, as cpsd has neither.
+var (
+	csdSciPySuite  = newSuite("CSD", reference.SourceSciPy, "csd", tolerance(1e-14), csdOutputs)
+	csdMATLABSuite = newSuite("CSD", reference.SourceMATLAB, "csd", tolerance(1e-14), csdConjugateOutputs)
+)
+
+// csdOutputs pairs dsp.CSD's frequencies and values with a vector's.
+func csdOutputs(v csdVector) (outputs []Output, err error) {
+	p := v.Params
+	opts, err := averagedOptions(p.Average, p.Detrend)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, powerOptions(p.Scaling, p.NFFT)...)
+	opts = append(opts, dsp.Overlap(p.Overlap))
+	if p.TwoSided {
+		opts = append(opts, dsp.TwoSided())
+	}
+	frequencies, pxy, err := dsp.CSD(p.X, p.Y, p.FS, p.Window, opts...)
+	if err != nil {
+		return nil, err
+	}
+	want := make([]complex128, len(v.Output.Values.Re))
+	for i, re := range v.Output.Values.Re {
+		want[i] = complex(re, v.Output.Values.Im[i])
+	}
+	outputs = []Output{
+		{Name: "frequencies", Got: labelledAs(v.Output.Frequencies, frequencies, p.FS), Want: v.Output.Frequencies},
+		{Name: "values", GotComplex: pxy, WantComplex: want},
+	}
+	return
+}
+
+// csdConjugateOutputs is csdOutputs for a vector holding the conjugate of dsp.CSD's values.
+func csdConjugateOutputs(v csdVector) (outputs []Output, err error) {
+	im := make([]float64, len(v.Output.Values.Im))
+	for i, value := range v.Output.Values.Im {
+		im[i] = -value
+	}
+	v.Output.Values.Im = im
+	return csdOutputs(v)
+}
+
+type coherenceVector struct {
+	reference.Meta
+	Params struct {
+		X       []float64 `json:"x"`
+		Y       []float64 `json:"y"`
+		FS      float64   `json:"fs"`
+		Window  []float64 `json:"window"`
+		Overlap int       `json:"overlap"`
+		NFFT    *int      `json:"nfft"`
+		Detrend string    `json:"detrend"`
+	} `json:"params"`
+	Output struct {
+		Frequencies []float64 `json:"frequencies"`
+		Coherence   []float64 `json:"coherence"`
+	} `json:"output"`
+}
+
+// The coherence suites.
+// Measured: worst 35 ULP, 7.7e-15, against SciPy, and 21 ULP, 4.7e-15, against MATLAB, on unrelated on arm64.
+// It's larger than CSD's, as it's relative to the largest coherence, which is small for unrelated signals.
+// Tolerance: about 10 times the worst.
+// Per-segment detrending is SciPy only, as mscohere has none.
+var (
+	coherenceSciPySuite  = newSuite("Coherence", reference.SourceSciPy, "coherence", tolerance(1e-13), coherenceOutputs)
+	coherenceMATLABSuite = newSuite("Coherence", reference.SourceMATLAB, "coherence", tolerance(1e-13), coherenceOutputs)
+)
+
+// coherenceOutputs pairs dsp.Coherence's frequencies and coherence with a vector's.
+func coherenceOutputs(v coherenceVector) (outputs []Output, err error) {
+	p := v.Params
+	opts, err := averagedOptions("mean", p.Detrend)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, powerOptions("density", p.NFFT)...)
+	opts = append(opts, dsp.Overlap(p.Overlap))
+	frequencies, cxy, err := dsp.Coherence(p.X, p.Y, p.FS, p.Window, opts...)
+	if err != nil {
+		return nil, err
+	}
+	outputs = []Output{
+		{Name: "frequencies", Got: frequencies, Want: v.Output.Frequencies},
+		{Name: "coherence", Got: cxy, Want: v.Output.Coherence},
+	}
+	return
+}
+
+type lombscargleVector struct {
+	reference.Meta
+	Params struct {
+		X           []float64 `json:"x"`
+		Times       []float64 `json:"times"`
+		Frequencies []float64 `json:"frequencies"`
+		Scaling     string    `json:"scaling"`
+		FittedMean  bool      `json:"fitted_mean"`
+	} `json:"params"`
+	Output struct {
+		Power []float64 `json:"power"`
+	} `json:"output"`
+}
+
+// The lombscargle suites.
+// Measured: worst 4.5e-13 against SciPy, on under_one_cycle_fitted_mean, and 4.3e-12 against MATLAB, on gaps,
+// on both architectures.
+// Tolerance: about 20 times the worst.
+// MATLAB's worst is at half the sample rate, where the sine is 0 at every sample:
+// plomb divides its rounding error by almost nothing, where tukey leaves it out.
+// SciPy's is where the sine and the fitted mean are nearly alike, which magnifies rounding.
+// A fitted mean is SciPy only, as plomb has none.
+var (
+	lombscargleSciPySuite  = newSuite("LombScargle", reference.SourceSciPy, "lombscargle", tolerance(1e-11), lombscargleOutputs)
+	lombscargleMATLABSuite = newSuite("LombScargle", reference.SourceMATLAB, "lombscargle", tolerance(1e-10), lombscargleOutputs)
+)
+
+// lombscargleOutputs pairs dsp.LombScargle's power with a vector's.
+func lombscargleOutputs(v lombscargleVector) (outputs []Output, err error) {
+	p := v.Params
+	var opts []dsp.SpectralOption
+	switch p.Scaling {
+	case "density":
+	case "spectrum":
+		opts = append(opts, dsp.ScalingSpectrum())
+	case "normalized":
+		opts = append(opts, dsp.ScalingNormalized())
+	default:
+		return nil, fmt.Errorf("unknown scaling %q", p.Scaling)
+	}
+	if p.FittedMean {
+		opts = append(opts, dsp.FittedMean())
+	}
+	spectrum, err := dsp.LombScargle(p.X, p.Times, p.Frequencies, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return []Output{{Name: "power", Got: spectrum.Power, Want: v.Output.Power}}, nil
+}
+
 // powerOptions is a vector's scaling and NFFT as SpectralOptions.
 // An unknown scaling is left as the default, density.
 func powerOptions(scaling string, nfft *int) (opts []dsp.SpectralOption) {
@@ -280,6 +487,27 @@ func powerOptions(scaling string, nfft *int) (opts []dsp.SpectralOption) {
 	}
 	if nfft != nil {
 		opts = append(opts, dsp.NFFT(*nfft))
+	}
+	return
+}
+
+// averagedOptions is a vector's average and per-segment detrending as SpectralOptions.
+func averagedOptions(average, detrend string) (opts []dsp.SpectralOption, err error) {
+	switch average {
+	case "mean":
+	case "median":
+		opts = append(opts, dsp.AverageMedian())
+	default:
+		return nil, fmt.Errorf("unknown average %q", average)
+	}
+	switch detrend {
+	case "none":
+	case "constant":
+		opts = append(opts, dsp.SegmentDetrend(dsp.DetrendConstant()))
+	case "linear":
+		opts = append(opts, dsp.SegmentDetrend(dsp.DetrendLinear()))
+	default:
+		return nil, fmt.Errorf("unknown detrend %q", detrend)
 	}
 	return
 }

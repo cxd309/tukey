@@ -80,6 +80,10 @@ y, err = dsp.Decimate(x, 4)            // a quarter of the rate, filtered first 
 // the window sets the segment length
 psd, err := dsp.Welch(x, fs, w)      // power spectral density, half-overlapped segments
 tf, err := dsp.Spectrogram(x, fs, w) // power over time: tf.Values[segment][frequency]
+
+frequencies, cxy, err := dsp.Coherence(x, y, fs, w)          // how much of y comes from x, from 0 to 1
+frequencies, values, err := dsp.ZoomFFT(x, fs, 49, 51, 1000) // the spectrum every 0.002 Hz from 49 to 51 Hz
+psd, err = dsp.LombScargle(x, times, frequencies)            // power of samples at uneven times
 ```
 
 ## Why
