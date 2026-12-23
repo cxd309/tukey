@@ -1,17 +1,18 @@
 function g = spectral()
     % SPECTRAL Spectral analysis:
     % spectrogram's STFT, at FFT bins and at chosen frequencies, and its power,
-    % istft, pwelch, periodogram, cpsd, mscohere and plomb.
+    % istft, pwelch, periodogram, cpsd, mscohere, plomb and czt.
     % Every case passes its window as a vector and its FFT length explicitly,
     % as MATLAB's own defaults differ from SciPy's.
     % Time-frequency outputs are transposed to [segment][frequency],
     % tukey's layout.
     categories = {"stft", "stft_frequencies", "istft", ...
                   "spectrogram", "welch", "periodogram", "csd", "coherence", ...
-                  "lombscargle"};
+                  "lombscargle", "czt", "zoom_fft"};
     runs = {@stftVector, @stftFrequenciesVector, @istftVector, ...
             @spectrogramVector, @welchVector, @periodogramVector, ...
-            @csdVector, @coherenceVector, @lombscargleVector};
+            @csdVector, @coherenceVector, @lombscargleVector, ...
+            @cztVector, @zoomFFTVector};
     g = struct("category", categories, "run", runs);
 end
 
@@ -150,6 +151,33 @@ function [output, description] = lombscargleVector(params)
         description = description + " * 2 / (n - 1)";
     end
     output = struct("power", encode.vec(p));
+end
+
+function [output, description] = cztVector(params)
+    % czt repeats its answer for a single sample, as its FFT of a scalar is a
+    % row where it expects a column, so that case has no equivalent.
+    output = [];
+    description = "";
+    x = complex(params.x.re, params.x.im);
+    if isscalar(x)
+        return
+    end
+    y = czt(x, params.m, complex(params.w.re, params.w.im), ...
+            complex(params.a.re, params.a.im));
+    output = struct("values", encode.complex(y));
+    description = "czt(x, m, w, a)";
+end
+
+function [output, description] = zoomFFTVector(params)
+    % MATLAB has no zoom_fft, but its documentation does the same with czt.
+    step = (params.f2 - params.f1) / params.m;
+    w = exp(-2i * pi * step / params.fs);
+    a = exp(2i * pi * params.f1 / params.fs);
+    f = params.f1 + (0:params.m - 1) * step;
+    output = struct("frequencies", encode.vec(f), ...
+                    "values", encode.complex(czt(params.x, params.m, w, a)));
+    description = "czt(x, m, exp(-2i*pi*(f2-f1)/(m*fs)), " + ...
+                  "exp(2i*pi*f1/fs))";
 end
 
 function nfft = fftLength(params)

@@ -9,6 +9,7 @@ from dsp.conditioning import (
     generate_rms,
 )
 from dsp.convolution import generate_convolve, generate_correlate
+from dsp.czt import generate_czt, generate_zoom_fft
 from dsp.design import (
     generate_bessel,
     generate_butter,
@@ -120,6 +121,8 @@ GENERATORS = [
     generate_csd,
     generate_coherence,
     generate_lombscargle,
+    generate_czt,
+    generate_zoom_fft,
     generate_sum,
     generate_mean,
     generate_diff,
