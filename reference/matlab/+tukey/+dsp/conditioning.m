@@ -28,15 +28,21 @@ function [output, description] = interp1Vector(params)
                 format = "griddedInterpolant(x, y, ""%s"", ""%s"")";
                 description = sprintf(format, method, params.extrapolate);
             end
+        case "curve"
+            yi = interp1(x, y, xi, method, "extrap");
+            format = "interp1(x, y, xi, ""%s"", ""extrap"")";
+            description = sprintf(format, method);
         case "constant"
             yi = interp1(x, y, xi, method, params.value);
             description = sprintf("interp1(x, y, xi, ""%s"", %g)", ...
                                   method, params.value);
         otherwise
-            % NaN outside the range of x
-            yi = interp1(x, y, xi, method);
+            % NaN outside the range of x, which the curves need to be told
+            yi = interp1(x, y, xi, method, NaN);
             description = "interp1(x, y, xi)";
-            if method ~= "linear"
+            if ismember(method, ["pchip", "spline", "makima"])
+                description = sprintf("interp1(x, y, xi, ""%s"", NaN)", method);
+            elseif method ~= "linear"
                 description = sprintf("interp1(x, y, xi, ""%s"")", method);
             end
     end

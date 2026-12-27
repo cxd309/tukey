@@ -1,0 +1,60 @@
+{
+  "description": "scipy.interpolate.CubicSpline(x, y)(xi), exactly, with the end cubics continued outside x's range",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      1.0,
+      3.0
+    ],
+    "y": [
+      2.0,
+      -1.0
+    ],
+    "xi": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0,
+      1.25,
+      1.5,
+      1.75,
+      2.0,
+      2.25,
+      2.5,
+      2.75,
+      3.0,
+      3.25,
+      3.5,
+      3.75,
+      4.0
+    ],
+    "method": "spline",
+    "extrapolate": "curve",
+    "value": null
+  },
+  "output": {
+    "yi": [
+      3.5,
+      3.125,
+      2.75,
+      2.375,
+      2.0,
+      1.625,
+      1.25,
+      0.875,
+      0.5,
+      0.125,
+      -0.25,
+      -0.625,
+      -1.0,
+      -1.375,
+      -1.75,
+      -2.125,
+      -2.5
+    ]
+  }
+}
