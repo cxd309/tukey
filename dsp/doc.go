@@ -64,6 +64,9 @@
 //	tukey                SciPy                         MATLAB
 //	Detrend              detrend                       detrend
 //	Interp1              interp1d(bounds_error=False)  interp1
+//	  InterpolatePCHIP   PchipInterpolator             interp1 'pchip'
+//	  InterpolateSpline  CubicSpline                   interp1 'spline'
+//	  InterpolateMakima  Akima1DInterpolator 'makima'  interp1 'makima'
 //	FillMissing                                        fillmissing
 //	MovMean              ndimage.uniform_filter1d      movmean
 //	MovMax               ndimage.maximum_filter1d      movmax, with MovOmitNaN
@@ -77,6 +80,7 @@
 //	PeakWidths           peak_widths                   findpeaks third output
 //	Hilbert              hilbert                       hilbert
 //	Envelope             envelope                      envelope
+//	Unwrap               numpy.unwrap                  unwrap
 //	FindSignal                                         findsignal
 //
 // # Resampling
@@ -163,7 +167,8 @@
 // Signals:
 //   - indices are 0-based, in FindPeaks, PeakProminences, PeakWidths and FindSignal
 //   - Interp1 gives NaN outside x's range by default,
-//     and its options inside and outside the range are separate, so any two can be combined
+//     and its options inside and outside the range are separate, so any two can be combined,
+//     where MATLAB's 'pchip', 'spline' and 'makima' continue the curve outside the range by default, ExtrapolateCurve
 //   - MovMean, MovMax and MovMin shorten the window at the ends, same as MATLAB, where SciPy extends the signal,
 //     and give NaN for a window holding one, where MATLAB's movmax and movmin leave it out, MovOmitNaN
 //   - ConvolveSame starts one output earlier than MATLAB's conv 'same' for an even len(v),
@@ -172,6 +177,10 @@
 //   - MedFilt truncates its window at the ends by default, where SciPy and MATLAB pad with zeros, MedFiltZeroPad
 //   - FindPeaks follows SciPy's rules, and MATLABPeaks MATLAB's,
 //     whose MinPeakDistance d is MinPeakDistance(d+1)
+//   - EnvelopePeak(n) keeps peaks at least n samples apart, same as MinPeakDistance,
+//     where MATLAB's envelope 'peak' keeps those more than n apart
+//   - Unwrap compares the samples either side of a NaN, same as MATLAB, where numpy.unwrap gives NaN from there on,
+//     and its error doesn't grow with the length, where numpy.unwrap's does
 //   - FindSignal's distance is exact, where MATLAB's rounds, and SearchFast rounds the same way as MATLAB
 //
 // Resampling:
@@ -211,7 +220,8 @@
 // # NaN and infinity
 //
 // A NaN or infinite sample affects only the outputs it contributes to, as plain arithmetic would.
-// A sample is part of the signal, so it's never an error.
+// A sample is part of the signal, so it's only an error where a curve is drawn through the samples,
+// by InterpolatePCHIP, InterpolateSpline, InterpolateMakima or EnvelopePeak, as one bad sample can spoil the whole curve.
 // What it contributes to depends on the function:
 //   - a running sum, a filter with feedback, or FiltFilt's backward pass carries it on
 //   - a transform, such as Hilbert, Envelope's analytic method or ConvolveFFT, mixes every sample into every output

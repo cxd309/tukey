@@ -10,15 +10,20 @@ import (
 // FindPeaks returns the local maxima of x, in index order.
 // A local maximum is a sample, or a flat run of samples, higher than the samples either side.
 // The first and last samples are never peaks, so an x shorter than 3 has none.
-// Options narrow the peaks down:
-//   - MinPeakHeight, PeakThreshold, MinPeakProminence and MinPeakWidth each judge a peak on its own
-//   - MinPeakDistance removes the lower of any two peaks that are too close together
 //
 // A NaN is never a peak, nor is a sample beside one, as it isn't known to be higher.
 // A peak whose prominence or width search reaches a NaN has neither, so fails MinPeakProminence and MinPeakWidth.
 // An infinite limit is allowed: -Inf is no limit, and +Inf passes no peak.
 //
 //	peaks, err := dsp.FindPeaks(x, dsp.MinPeakProminence(0.5), dsp.MinPeakDistance(10))
+//
+// Options:
+//   - MinPeakHeight, PeakThreshold, MinPeakProminence and MinPeakWidth each judge a peak on its own, with no limit by default
+//   - MinPeakDistance removes the lower of any two peaks that are too close together, with no limit by default
+//   - PlateauMiddle (default) or PlateauFirst says which sample of a flat-topped peak is reported
+//   - TieLater (default) or TieEarlier says which of two equal peaks MinPeakDistance keeps
+//   - DistanceLast applies MinPeakDistance after the other limits, where by default it's first
+//   - MATLABPeaks sets PlateauFirst, TieEarlier and DistanceLast together
 //
 // Units: Peak's Index is a sample index, and its Height is in x's unit
 //

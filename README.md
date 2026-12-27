@@ -74,6 +74,10 @@ y, err = dsp.MedFilt(x, 5)          // spikes removed, steps kept
 y, err = dsp.SavGolFilter(x, 21, 3) // noise smoothed, peaks kept
 y, err = dsp.MovMean(x, 250)        // a moving average, as fast for long windows as for short ones
 
+yi, err := dsp.Interp1(times, x, even, dsp.InterpolateSpline()) // a smooth curve through uneven samples, read at even times
+upper, lower, err := dsp.Envelope(x, dsp.EnvelopePeak(50))      // curves through the peaks and the troughs
+phase, err = dsp.Unwrap(phase)                                  // jumps of 2π removed, so phase is continuous
+
 y, err = dsp.ResamplePoly(x, 160, 147) // 44.1 kHz to 48 kHz
 y, err = dsp.Decimate(x, 4)            // a quarter of the rate, filtered first so nothing aliases
 

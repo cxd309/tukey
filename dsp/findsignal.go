@@ -18,6 +18,11 @@ import (
 //	match, err := dsp.FindSignal(recording, template)
 //	found := recording[match.Start : match.Stop+1]
 //
+// Options:
+//   - SearchHybrid (default) is exact, and close to the fastest,
+//     SearchDirect is exact and the simplest, but the slowest, and
+//     SearchFast is the fastest, but can confuse windows that are almost equally close
+//
 // Units:
 //   - Start and Stop are sample indices, Stop inclusive
 //   - Distance is in data's unit squared

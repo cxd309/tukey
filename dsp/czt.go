@@ -71,8 +71,8 @@ func CZT(x []complex128, m int, w, a complex128) (values []complex128, err error
 //	// 1000 frequencies, 0.002 Hz apart
 //	frequencies, values, err := dsp.ZoomFFT(x, fs, 49, 51, 1000)
 //
-// Closer Frequencies trace the same spectrum more finely, which places a peak more precisely.
-// They don't seperate tones that are closer together than about fs/len(x), which only a longer signal does.
+// Closer frequencies trace the same spectrum more finely, which places a peak more precisely.
+// They don't separate tones that are closer together than about fs/len(x), which only a longer signal does.
 // Multiply x by a window first to keep strong tones outside the band from leaking into it.
 //
 // Units:

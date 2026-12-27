@@ -19,6 +19,10 @@ import (
 //	order, wn, err := dsp.ButterOrd(dsp.Lowpass(0.2), dsp.Lowpass(0.3), 1, 40)
 //	f, err := dsp.Butter(order, wn)
 //
+// Options:
+//   - MatchPassband (default) meets the passband edge exactly, with the margin in the stopband, and
+//     MatchStopband meets the stopband edge exactly, with the margin in the passband
+//
 // Units:
 //   - pass's and stop's edges, and wn's, are fractions of Nyquist
 //   - rippleDB and attenuationDB are in dB, positive
@@ -47,6 +51,10 @@ func ButterOrd(pass, stop Band, rippleDB, attenuationDB float64, opts ...OrderOp
 //
 //	order, wn, err := dsp.Cheby1Ord(dsp.Lowpass(0.2), dsp.Lowpass(0.3), 1, 40)
 //	f, err := dsp.Cheby1(order, 1, wn)
+//
+// Options:
+//   - MatchPassband (default) meets the passband edge exactly, with the margin in the stopband, and
+//     MatchStopband meets the stopband edge exactly, with the margin in the passband
 //
 // Units:
 //   - pass's and stop's edges, and wn's, are fractions of Nyquist
@@ -80,6 +88,10 @@ func Cheby1Ord(pass, stop Band, rippleDB, attenuationDB float64, opts ...OrderOp
 //	order, wn, err := dsp.Cheby2Ord(dsp.Lowpass(0.2), dsp.Lowpass(0.3), 1, 40)
 //	f, err := dsp.Cheby2(order, 40, wn)
 //
+// Options:
+//   - MatchPassband (default) meets the passband edge exactly, with the margin in the stopband, and
+//     MatchStopband meets the stopband edge exactly, with the margin in the passband
+//
 // Units:
 //   - pass's and stop's edges, and wn's, are fractions of Nyquist
 //   - rippleDB and attenuationDB are in dB, positive
@@ -109,6 +121,10 @@ func Cheby2Ord(pass, stop Band, rippleDB, attenuationDB float64, opts ...OrderOp
 //
 //	order, wn, err := dsp.EllipOrd(dsp.Lowpass(0.2), dsp.Lowpass(0.3), 1, 40)
 //	f, err := dsp.Ellip(order, 1, 40, wn)
+//
+// Options:
+//   - MatchPassband (default) meets the passband edge exactly, with the margin in the stopband, and
+//     MatchStopband meets the stopband edge exactly, with the margin in the passband
 //
 // Units:
 //   - pass's and stop's edges, and wn's, are fractions of Nyquist

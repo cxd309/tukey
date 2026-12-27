@@ -38,8 +38,8 @@ Every public function is checked against SciPy, and against MATLAB where MATLAB 
 - `reference/matlab` reruns each SciPy vector's inputs through MATLAB's equivalent, and writes `testdata/matlab/<category>/*.json` with the same name.
   A case MATLAB has no equivalent for is skipped, with a comment saying why.
 - Where SciPy's own answer is measurably off, the SciPy side is the exact answer instead,
-  computed with mpmath at 50 digits or in rational arithmetic, and rounded once.
-- Where SciPy has no equivalent, as for `FillMissing`, `Envelope`'s RMS method and `FindSignal`,
+  computed with mpmath at 50 digits or more, or in rational arithmetic, and rounded once.
+- Where SciPy has no equivalent, as for `FillMissing`, `Envelope`'s RMS and peak methods and `FindSignal`,
   the SciPy side is MATLAB's documented definition, which MATLAB's own vectors then confirm.
 - Each file records a description, the tool versions, the inputs and the outputs.
   Complex values are written as `{"re": [...], "im": [...]}`.
@@ -108,7 +108,9 @@ and record what was measured and why in a comment beside the suite.
 
 ### NaN and infinity
 
-- A NaN or infinite sample is never an error, and affects only the outputs it contributes to, as plain arithmetic would.
+- A NaN or infinite sample affects only the outputs it contributes to, as plain arithmetic would.
+  It's only an error where a curve is drawn through the samples, by `Interp1`'s curves or `EnvelopePeak`,
+  as one bad sample can spoil the whole curve.
 - A coefficient of exactly 0 contributes nothing, so 0·NaN never spreads a NaN.
 - Interpolating next to an infinite value gives that infinity, its limit.
 - A NaN or infinite parameter, coefficient, state or window tap returns an error, unless its doc gives it a meaning.

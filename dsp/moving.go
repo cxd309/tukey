@@ -16,6 +16,9 @@ import (
 //
 //	y, err := dsp.MovMean([]float64{1, 2, 6, 4}, 3) // [1.5, 3, 4, 5]
 //
+// Options:
+//   - MovOmitNaN leaves NaN out of each window, where by default one NaN makes the result NaN
+//
 // Units:
 //   - n is a number of samples
 //   - y is in x's unit
@@ -37,6 +40,9 @@ func MovMean(x []float64, n int, opts ...MovOption) (y []float64, err error) {
 //
 //	y, err := dsp.MovMax([]float64{5, 1, 4, 2, 8}, 3) // [5, 5, 4, 8, 8]
 //
+// Options:
+//   - MovOmitNaN leaves NaN out of each window, where by default one NaN makes the result NaN
+//
 // Units:
 //   - n is a number of samples
 //   - y is in x's unit
@@ -57,6 +63,9 @@ func MovMax(x []float64, n int, opts ...MovOption) (y []float64, err error) {
 // In testing run time is invariant of length n.
 //
 //	y, err := dsp.MovMin([]float64{5, 1, 4, 2, 8}, 3) // [1, 1, 1, 2, 2]
+//
+// Options:
+//   - MovOmitNaN leaves NaN out of each window, where by default one NaN makes the result NaN
 //
 // Units:
 //   - n is a number of samples

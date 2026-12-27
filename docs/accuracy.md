@@ -186,6 +186,7 @@ MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 
 | `Detrend`                  | 5.6e-16       | 1.2e-15                   |
 | `Interp1`                  | 2.1e-16 *     | 2.2e-16                   |
 | `Interp1`, step methods    | exact         | exact                     |
+| `Interp1`, curves          | 1.6e-15 *     | 1.8e-15                   |
 | `MovMean`                  | 2.2e-16 *     | 1.4e-15                   |
 | `MovMax`, `MovMin`         | exact         | exact                     |
 | `FillMissing`              | exact         | exact                     |
@@ -201,12 +202,18 @@ MATLAB's `'pink'` and `'brown'` use their own filters, with levels of 1.109 and 
 | `PeakWidths`               | exact         | 2.7e-15                   |
 | `Hilbert`                  | 5.7e-16       | 5.8e-16                   |
 | `Envelope`                 | 1.0e-15       | 4.5e-15                   |
+| `Envelope`, `EnvelopePeak` | 1.5e-15 *     | 1.5e-15                   |
+| `Unwrap`                   | exact *       | 2.0e-16                   |
 | `FindSignal`               | exact         | 5.9e-16                   |
 | `FindSignal`, `SearchFast` | 1.5e-15       | 1.5e-15                   |
 
-SciPy has no `fillmissing`, RMS envelope or `findsignal`,
+SciPy has no `fillmissing`, RMS or peak envelope, or `findsignal`,
 so for `FillMissing`, `Envelope` and `FindSignal` the SciPy side is MATLAB's documented definition, built from SciPy and NumPy.
 MATLAB's own vectors confirm each definition.
+
+A spline loses accuracy when the gaps between neighbouring samples are very different:
+it's within 1.5e-14 of the exact curve for gaps from 0.001 to 1, and 1.2e-9 from a billionth to 1, where `CubicSpline` is within 3.3e-10.
+PCHIP and Makima stay within 1.5e-15 for both.
 
 ### Resampling
 
@@ -321,6 +328,11 @@ These are why some comparisons are against the exact answer.
 - `czt` multiplies by a chirp that grows or shrinks enormously for a spiral, and the FFT's rounding swamps the smaller values.
   With 1,000 samples and 1,000 points, a radius that falls by a tenth along the way puts the worst value off by 4e6 times its own size,
   and one that halves, by 10^133 times.
+- `numpy.unwrap` adds up rounded corrections, so its error grows with the length:
+  for a phase rising by 2.9 radians a sample, 2.3e-7 after 100,000 samples and 2.5e-5 after a million.
+  `Unwrap` counts whole turns, so each sample is rounded once.
+- `Akima1DInterpolator`'s makima uses a plain average where the slopes are below about 1e-9 of the largest,
+  so a part of the signal that small is off by about a tenth of its own size.
 - `sawtooth` at width 1 gives NaN for a tiny negative t, where its `%` rounds up to 2π.
 
 ## Where MATLAB is off
@@ -366,6 +378,9 @@ These set the larger figures against MATLAB.
 - `Bilinear` against MATLAB for the 2 Hz lowpass at 48 kHz, for a b of higher degree than a, which `bilinear` doesn't allow,
   and for a plain gain, which it reads as zeros and poles.
 - `ZPKFromBA` against MATLAB where roots are crowded or repeated, as `tf2zpk` loses digits there.
+- `Unwrap` against MATLAB in degrees, as `unwrap` is always in radians.
+- `EnvelopePeak` against MATLAB with an n of 1, which would be a distance of 0, or as long as the signal, where `envelope` ignores every peak.
+- `InterpolateMakima` against SciPy where part of the signal is a billionth the size of the rest, as its formula is different there.
 - `Percentile` with NaN against MATLAB, as `prctile` ignores NaN where tukey gives NaN.
 - `TrimMean` against MATLAB with NaN, which `trimmean` ignores where tukey gives NaN,
   and cutting half from each end, which `trimmean` doesn't allow.

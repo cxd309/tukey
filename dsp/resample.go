@@ -62,6 +62,11 @@ func UpFirDn(h, x []float64, up, down int) (y []float64, err error) {
 // ResamplePaddingOdd extends x by odd reflection instead, which keeps them.
 // An empty x gives an empty slice.
 //
+// Options:
+//   - ResampleKaiser sets the filter's length and shape, a half of 10 and a beta of 5 by default, or
+//     ResampleFilter replaces the filter with your own
+//   - ResamplePaddingOdd extends x past its ends, where by default it's taken as 0
+//
 // Units:
 //   - y same unit as x
 //   - up and down are counts of samples

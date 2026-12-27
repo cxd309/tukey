@@ -14,6 +14,11 @@ import (
 //
 //	f, err := dsp.Bessel(4, dsp.Lowpass(0.3))
 //
+// Options:
+//   - BesselNormMagnitude (default) puts the band edge at the -3 dB point,
+//     BesselNormPhase at the edge of a Butterworth filter with the same fall at high frequency, and
+//     BesselNormDelay gives the analog prototype a delay of 1 s at DC
+//
 // Units:
 //   - order is the prototype's order
 //   - band's edges are fractions of Nyquist
