@@ -22,6 +22,9 @@ import (
 //	h, err := dsp.FIRWin(w, dsp.Lowpass(0.2))
 //	y, err := dsp.Convolve(x, h, dsp.ConvolveSame())
 //
+// Options:
+//   - FIRNoScale leaves the taps unscaled, where by default they're scaled to give exactly 1 at one passband frequency
+//
 // Units:
 //   - window and h are dimensionless
 //   - band's edges are fractions of Nyquist

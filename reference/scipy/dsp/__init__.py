@@ -9,6 +9,7 @@ from dsp.conditioning import (
     generate_rms,
 )
 from dsp.convolution import generate_convolve, generate_correlate
+from dsp.curves import generate_interp1_curves
 from dsp.czt import generate_czt, generate_zoom_fft
 from dsp.design import (
     generate_bessel,
@@ -42,6 +43,7 @@ from dsp.peaks import (
     generate_peak_prominences,
     generate_peak_widths,
 )
+from dsp.phase import generate_unwrap
 from dsp.reductions import (
     generate_cumsum,
     generate_cumulative_trapezoid,
@@ -104,12 +106,14 @@ GENERATORS = [
     generate_group_delay,
     generate_detrend,
     generate_interp1,
+    generate_interp1_curves,
     generate_fillmissing,
     generate_rms,
     generate_find_peaks,
     generate_peak_prominences,
     generate_peak_widths,
     generate_hilbert,
+    generate_unwrap,
     generate_envelope,
     generate_findsignal,
     generate_stft,

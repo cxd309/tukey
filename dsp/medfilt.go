@@ -18,6 +18,10 @@ import (
 //
 //	y, err := dsp.MedFilt(x, 5)
 //
+// Options:
+//   - MedFiltTruncate (default) uses only the samples inside x near the ends, and
+//     MedFiltZeroPad fills the window with zeros there
+//
 // Units:
 //   - n is a number of samples
 //   - y is in x's unit

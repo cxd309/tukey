@@ -1,0 +1,28 @@
+{
+  "description": "envelope(x, 1, 'peak') from MATLAB's documentation, exactly",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "x": [
+      1.0,
+      3.0,
+      2.0
+    ],
+    "mode": "peak",
+    "n": 2
+  },
+  "output": {
+    "upper": [
+      1.0,
+      3.0,
+      2.0
+    ],
+    "lower": [
+      1.0,
+      1.5,
+      2.0
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "numpy.unwrap(phase, discont=threshold, period=period), exactly",
+  "versions": {
+    "scipy_version": "1.18.1",
+    "numpy_version": "2.5.3"
+  },
+  "params": {
+    "phase": [
+      2.5,
+      3.0,
+      null,
+      -3.0,
+      -2.5
+    ],
+    "period": 6.283185307179586,
+    "threshold": null
+  },
+  "output": {
+    "unwrapped": [
+      2.5,
+      3.0,
+      null,
+      3.2831853071795862,
+      3.7831853071795862
+    ]
+  }
+}

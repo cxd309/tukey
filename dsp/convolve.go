@@ -16,6 +16,14 @@ import (
 //
 //	y, err := dsp.Convolve(x, h, dsp.ConvolveSame())
 //
+// Options:
+//   - by default every output is returned,
+//     ConvolveSame returns the central len(a) of them, and
+//     ConvolveValid only those where the shorter input lies wholly inside the longer
+//   - ConvolveAuto (default) picks the faster method,
+//     ConvolveDirect sums every product, which is the most accurate, and
+//     ConvolveFFT multiplies spectra, which is the fastest for long inputs
+//
 // Units: c is in a's unit times v's
 //
 // Returns: ErrSignalTooShort for an empty a or v.
@@ -46,6 +54,14 @@ func Convolve(a, v []float64, opts ...ConvolveOption) (c []float64, err error) {
 //
 //	corr, err := dsp.Correlate(received, sent)
 //	delay := corr.Lags[slices.Index(corr.Values, slices.Max(corr.Values))]
+//
+// Options:
+//   - by default every lag is returned,
+//     ConvolveSame returns the central len(a) of them, and
+//     ConvolveValid only those where the shorter input lies wholly inside the longer
+//   - ConvolveAuto (default) picks the faster method,
+//     ConvolveDirect sums every product, which is the most accurate, and
+//     ConvolveFFT multiplies spectra, which is the fastest for long inputs
 //
 // Units:
 //   - Values is in a's unit times v's

@@ -50,9 +50,9 @@ type interp1Vector struct {
 		X  []float64 `json:"x"`
 		Y  []float64 `json:"y"`
 		XI []float64 `json:"xi"`
-		// Method is "linear", "previous", "next" or "nearest".
+		// Method is "linear", "previous", "next", "nearest", "pchip", "spline" or "makima".
 		Method string `json:"method"`
-		// Extrapolate is "none", "linear", "nearest" or "constant".
+		// Extrapolate is "none", "linear", "nearest", "constant" or "curve".
 		Extrapolate string   `json:"extrapolate"`
 		Value       *float64 `json:"value"` // the constant, or null for the others
 	} `json:"params"`
@@ -62,9 +62,12 @@ type interp1Vector struct {
 }
 
 // The interp1 suites.
-// Measured: worst 1 ULP, 2.1e-16 against SciPy or the exact answer and 2.2e-16 against MATLAB,
-// with NaN outside x's range in the same places as both.
-// Tolerance: about 10 times the worst.
+// SciPy's vectors for the curves hold the exact answer, from the formulas at 60 digits.
+// Measured: for lines and steps, worst 1 ULP, 2.1e-16 against SciPy or the exact answer and 2.2e-16 against MATLAB.
+// For curves, worst 1.6e-15 against the exact answer, on spline_uniform on amd64,
+// and 1.8e-15 against MATLAB, on makima_clustered.
+// NaN outside x's range is in the same places as both.
+// Tolerance: about 5 times the worst.
 var (
 	interp1SciPySuite  = newSuite("Interp1", reference.SourceSciPy, "interp1", tolerance(1e-14), interp1Outputs)
 	interp1MATLABSuite = newSuite("Interp1", reference.SourceMATLAB, "interp1", tolerance(1e-14), interp1Outputs)
@@ -95,6 +98,12 @@ func interp1Options(v interp1Vector) (opts []dsp.Interp1Option, err error) {
 		opts = append(opts, dsp.InterpolateNext())
 	case "nearest":
 		opts = append(opts, dsp.InterpolateNearest())
+	case "pchip":
+		opts = append(opts, dsp.InterpolatePCHIP())
+	case "spline":
+		opts = append(opts, dsp.InterpolateSpline())
+	case "makima":
+		opts = append(opts, dsp.InterpolateMakima())
 	default:
 		return nil, fmt.Errorf("unknown method %q", v.Params.Method)
 	}
@@ -109,6 +118,8 @@ func interp1Options(v interp1Vector) (opts []dsp.Interp1Option, err error) {
 			return nil, errors.New("extrapolate is constant, but value is null")
 		}
 		opts = append(opts, dsp.ExtrapolateConstant(*v.Params.Value))
+	case "curve":
+		opts = append(opts, dsp.ExtrapolateCurve())
 	default:
 		return nil, fmt.Errorf("unknown extrapolate %q", v.Params.Extrapolate)
 	}

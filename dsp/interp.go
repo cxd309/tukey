@@ -8,12 +8,27 @@ import (
 	"github.com/cxd309/tukey/internal/floats"
 )
 
-// Interp1 returns y, sampled at the strictly increasing points x, linearly interpolated at each point of xi.
-// A point of xi outside [x[0], x[len(x)-1]] gives NaN, unless an Interp1Option says otherwise.
+// Interp1 returns y, sampled at the strictly increasing points x, interpolated at each point of xi.
+// By default it follows straight lines between the samples, and a point of xi outside [x[0], x[len(x)-1]] gives NaN.
 // A NaN point of xi always gives NaN.
-// Next to an infinite y the line is that infinity, its limit.
+// Next to an infinite y a straight line is that infinity, its limit, and a curve is an error.
 //
 //	yi, err := dsp.Interp1([]float64{0, 1, 2}, []float64{0, 10, 0}, []float64{0.5, 1.5}) // [5 5]
+//
+// Options:
+//   - within x's range:
+//     InterpolateLinear (the default),
+//     InterpolatePrevious,
+//     InterpolateNext,
+//     InterpolateNearest,
+//     InterpolatePCHIP,
+//     InterpolateSpline, or,
+//     InterpolateMakima
+//   - outside x's range:
+//     ExtrapolateLinear,
+//     ExtrapolateNearest,
+//     ExtrapolateConstant, or,
+//     ExtrapolateCurve
 //
 // Units:
 //   - x and xi share a unit
@@ -21,7 +36,11 @@ import (
 //
 // Returns:
 //   - ErrInvalidLength for an x and y of different lengths, or shorter than 2.
-//   - ErrInvalidSamplePoints for an x that isn't strictly increasing, including one with a NaN.
+//   - ErrInvalidSamplePoints for:
+//     an x that isn't strictly increasing, including one with a NaN,
+//     an infinite x with InterpolatePCHIP, InterpolateSpline or InterpolateMakima
+//   - ErrInvalidParameter for a NaN or infinite y with InterpolatePCHIP, InterpolateSpline or InterpolateMakima.
+//   - ErrInvalidOption for ExtrapolateCurve without InterpolatePCHIP, InterpolateSpline or InterpolateMakima.
 //
 // Equivalent to:
 //   - scipy.interpolate.interp1d(x, y, bounds_error=False)(xi)
@@ -31,12 +50,24 @@ func Interp1(x, y, xi []float64, opts ...Interp1Option) (yi []float64, err error
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	curve, isCurve := cfg.interpolator.(*curveInterp)
+	if cfg.extrapolator == nil {
+		if !isCurve {
+			return nil, fmt.Errorf("%w: ExtrapolateCurve needs InterpolatePCHIP, InterpolateSpline or InterpolateMakima", ErrInvalidOption)
+		}
+		cfg.extrapolator = curve
+	}
 	if len(x) != len(y) || len(x) < 2 {
 		return nil, fmt.Errorf("%w: x and y need the same length, at least 2, got %d and %d", ErrInvalidLength, len(x), len(y))
 	}
 	for i := 1; i < len(x); i++ {
 		if !(x[i] > x[i-1]) { // false for NaN too
 			return nil, fmt.Errorf("%w: x must be strictly increasing, x[%d] = %g and x[%d] = %g", ErrInvalidSamplePoints, i-1, x[i-1], i, x[i])
+		}
+	}
+	if isCurve {
+		if err = curve.fit(x, y); err != nil {
+			return nil, err
 		}
 	}
 	yi = make([]float64, len(xi))
@@ -54,8 +85,21 @@ func Interp1(x, y, xi []float64, opts ...Interp1Option) (yi []float64, err error
 }
 
 // Interp1Option configures Interp1:
-// InterpolateLinear, InterpolatePrevious, InterpolateNext or InterpolateNearest within x's range,
-// and ExtrapolateLinear, ExtrapolateNearest or ExtrapolateConstant outside it.
+//
+// Within x's range:
+//   - InterpolateLinear,
+//   - InterpolatePrevious,
+//   - InterpolateNext,
+//   - InterpolateNearest,
+//   - InterpolatePCHIP,
+//   - InterpolateSpline,
+//   - InterpolateMakima
+//
+// Outside x's range:
+//   - ExtrapolateLinear,
+//   - ExtrapolateNearest,
+//   - ExtrapolateConstant,
+//   - ExtrapolateCurve.
 type Interp1Option func(*interp1Config)
 
 // InterpolateLinear draws a straight line between the samples either side.
@@ -69,9 +113,9 @@ func InterpolateLinear() Interp1Option {
 }
 
 // InterpolatePrevious holds each sample's value until the next sample,
-// which suits a value that changes in steps, such as a gear a flag.
+// which suits a value that changes in steps, such as a gear or a flag.
 //
-// Equivalnet to:
+// Equivalent to:
 //   - scipy.interpolate.interp1d's kind='previous'
 //   - matlab interp1(x, y, xi, 'previous')
 func InterpolatePrevious() Interp1Option {
@@ -94,6 +138,42 @@ func InterpolateNext() Interp1Option {
 //   - MATLAB interp1(x, y, xi, 'nearest')
 func InterpolateNearest() Interp1Option {
 	return func(c *interp1Config) { c.interpolator = nearestInterp{} }
+}
+
+// InterpolatePCHIP draws a smooth curve that never goes beyond the samples either side.
+// It rises only where the samples rise and is flat at each peak and trough,
+// which suits a value that can't overshoot, such as a level that's never negative.
+//
+// Equivalent to:
+//   - scipy.interpolate.PchipInterpolator(x, y)(xi)
+//   - MATLAB interp1(x, y, xi, 'pchip')
+func InterpolatePCHIP() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = &curveInterp{chooseSlopes: pchipSlopes} }
+}
+
+// InterpolateSpline draws a cubic spline (the smoothest curve) as its slope and curvature are both continuous.
+// It's the most accurate for smooth samples with little noise, but overshoots either side of a sudden step.
+// Every sample affects the whole curve.
+// The first two intervals share one cubic, as do the last two, which is known as the not-a-knot condition.
+//
+// Equivalent to:
+//   - scipy.interpolate.CubicSpline(x, y)(xi)
+//   - MATLAB interp1(x, y, xi, 'spline')
+func InterpolateSpline() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = &curveInterp{chooseSlopes: splineSlopes} }
+}
+
+// InterpolateMakima draws a modified Akima curve, which is flatter than a cubic spline next to a sudden step,
+// and rounder at peaks and troughs than a curve that can't overshoot.
+// Each sample affects only the three intervals either side of it.
+//
+// Equivalent to:
+//   - scipy.interpolate.Akima1DInterpolator(x, y, method='makima')(xi),
+//     except where y changes by less than about 1e-9 of its largest changes,
+//     where SciPy uses a plain average
+//   - MATLAB interp1(x, y, xi, 'makima')
+func InterpolateMakima() Interp1Option {
+	return func(c *interp1Config) { c.interpolator = &curveInterp{chooseSlopes: makimaSlopes} }
 }
 
 // ExtrapolateLinear continues the line through the first two points of x below its range,
@@ -124,6 +204,17 @@ func ExtrapolateNearest() Interp1Option {
 //   - MATLAB interp1(x, y, xi, 'linear', value)
 func ExtrapolateConstant(value float64) Interp1Option {
 	return func(c *interp1Config) { c.extrapolator = constantInterp(value) }
+}
+
+// ExtrapolateCurve continues the first cubic of a curve below x's range, and the last above it.
+// It needs InterpolatePCHIP, InterpolateSpline or InterpolateMakima.
+// A cubic soon goes far from the samples, so it's only useful to about one interval beyond them.
+//
+// Equivalent to:
+//   - extrapolate=True in scipy.interpolate's PchipInterpolator, CubicSpline and Akima1DInterpolator
+//   - MATLAB interp1(x, y, xi, method, 'extrap')
+func ExtrapolateCurve() Interp1Option {
+	return func(c *interp1Config) { c.extrapolator = nil }
 }
 
 // FillMissing returns x with each NaN replaced as fill says.
@@ -189,7 +280,7 @@ type extrapolator interface {
 // interp1Config is Interp1's settings, built from Interp1Options.
 type interp1Config struct {
 	interpolator interpolator
-	extrapolator extrapolator
+	extrapolator extrapolator // or nil to continue the interpolator's curve
 }
 
 // linearInterp draws straight lines between the samples, and continues them beyond the ends.

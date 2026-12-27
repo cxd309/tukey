@@ -22,6 +22,12 @@ import (
 // so decimate in stages, such as 4 then 5 for 20.
 // A q of 1 returns a copy of x, and an empty x gives an empty slice.
 //
+// Options:
+//   - DecimateFIR filters with a Hamming-window FIR filter, where the default is a Chebyshev type I
+//   - DecimateOrder sets the filter's order, 8 by default, or 20·q with DecimateFIR
+//   - DecimatePaddingOdd extends x past its ends for DecimateFIR, which takes it as 0 there by default
+//   - MATLABDecimate matches MATLAB's choice of samples, padding and FIR order
+//
 // Units:
 //   - y is in x's unit
 //   - q is a count of samples

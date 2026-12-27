@@ -26,6 +26,7 @@ What tukey has, and what's planned or not.
 | v1.4    | Conditioning           | extrapolation and step methods for `Interp1`, `MovMean`, `MovMax`, `MovMin` and `TrimMean`, with `Envelope`'s RMS, `Percentile` and peak prominences much faster |
 | v1.5    | Conversions            | every conversion between (b, a), sections, and zeros, poles and gain, with `ZPKFromBA`, `SOS.ZPK` and `SOS.BA`, and `Bilinear`, analog (b, a) to digital         |
 | v1.6    | Spectral analysis      | `ISTFT`, `CSD`, `Coherence`, `LombScargle` for uneven samples, `CZT`, and `ZoomFFT` for closely spaced frequencies in a narrow band                              |
+| v1.7    | Signals                | `Unwrap` for phase, PCHIP, cubic spline and Makima curves for `Interp1`, and an `Envelope` through the peaks                                                     |
 
 ## Planned
 
@@ -34,10 +35,6 @@ Valuable, and planned as demand appears, in no particular order.
 - Filter design:
   `FIRWin2`, a FIR design from any frequency response, `FIRLS`, the least-squares one,
   and `KaiserOrd`, the order for a Kaiser-window design.
-- Signals:
-  `Unwrap`, which removes the jumps of 2π from a phase.
-- Interpolation:
-  PCHIP, cubic spline and Makima curves for `Interp1`.
 - Resampling:
   padding modes beyond zeros and odd reflection for `ResamplePoly`, `DecimateFIR` and `UpFirDn`, such as SciPy's mean, line and wrap,
   and `Resample`'s spectral window.
@@ -46,8 +43,7 @@ Valuable, and planned as demand appears, in no particular order.
 - MATLAB options not yet supported:
   `findsignal`'s `'Normalization'`, `'Metric'`, `'TimeAlignment'`, `'MaxDistance'` and `'MaxNumSegments'`,
   `xcorr`'s normalisations,
-  `findpeaks`' `'SortStr'`, `'NPeaks'` and `'WidthReference'`,
-  and `envelope`'s `'peak'` method.
+  and `findpeaks`' `'SortStr'`, `'NPeaks'` and `'WidthReference'`.
 - Performance, to investigate:
   dedicated 7 and 11 point FFT butterflies, so lengths with those factors are as fast as 2, 3 and 5,
   after which `fft.FastLength` could allow them, same as SciPy's default.

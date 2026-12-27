@@ -209,6 +209,10 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 | `interp1d(x, y, kind='previous', bounds_error=False)(xi)`   | `dsp.Interp1(x, y, xi, dsp.InterpolatePrevious())`                |
 | `interp1d(x, y, kind='next', bounds_error=False)(xi)`       | `dsp.Interp1(x, y, xi, dsp.InterpolateNext())`                    |
 | `interp1d(x, y, kind='nearest-up', bounds_error=False)(xi)` | `dsp.Interp1(x, y, xi, dsp.InterpolateNearest())`                 |
+| `PchipInterpolator(x, y, extrapolate=False)(xi)`            | `dsp.Interp1(x, y, xi, dsp.InterpolatePCHIP())`                   |
+| `CubicSpline(x, y, extrapolate=False)(xi)`                  | `dsp.Interp1(x, y, xi, dsp.InterpolateSpline())`                  |
+| `Akima1DInterpolator(x, y, method='makima')(xi)`            | `dsp.Interp1(x, y, xi, dsp.InterpolateMakima())`                  |
+| `extrapolate=True` for any of those three                   | `dsp.ExtrapolateCurve()`                                          |
 | `interp1d(x, y, fill_value='extrapolate')(xi)`              | `dsp.Interp1(x, y, xi, dsp.ExtrapolateLinear())`                  |
 | `interp1d(x, y, bounds_error=False, fill_value=v)(xi)`      | `dsp.Interp1(x, y, xi, dsp.ExtrapolateConstant(v))`               |
 | `numpy.interp(xi, x, y)`                                    | `dsp.Interp1(x, y, xi, dsp.ExtrapolateNearest())`                 |
@@ -231,6 +235,8 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 | `peak_widths(x, peaks, rel_height=r)`                       | `dsp.PeakWidths(x, peaks, r)`                                     |
 | `hilbert(x)`                                                | `y := dsp.Hilbert(x)`                                             |
 | `envelope(x)`                                               | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`          |
+| `numpy.unwrap(phase)`                                       | `unwrapped, err := dsp.Unwrap(phase)`                             |
+| `numpy.unwrap(phase, discont=d, period=p)`                  | `dsp.Unwrap(phase, dsp.UnwrapThreshold(d), dsp.UnwrapPeriod(p))`  |
 
 #### Differences to note:
 
@@ -240,6 +246,10 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
   Only `mode='interp'`, SciPy's default, is supported.
 - `Interp1` gives NaN outside x's range by default, where `interp1d` raises an error unless given `bounds_error=False`.
   The choice inside the range and the choice outside it are separate options, so any two can be combined.
+  `PchipInterpolator` and `CubicSpline` continue the curve outside the range by default, and `Akima1DInterpolator` gives NaN.
+- `InterpolateSpline` always has not-a-knot ends, `CubicSpline`'s default, and `bc_type` isn't supported.
+- `InterpolateMakima` follows the published formula throughout,
+  where `Akima1DInterpolator` uses a plain average where the slopes are below about 1e-9 of the largest.
 - `InterpolateNearest` takes the later sample when halfway, the same as `kind='nearest-up'`, where `kind='nearest'` takes the earlier one.
 - `MovMean`, `MovMax` and `MovMin` shorten the window at the ends of the signal, where `scipy.ndimage` extends the signal.
   A NaN or a very large sample affects only the windows that hold it,
@@ -250,7 +260,11 @@ Each waveform takes the sample times `t`, the same as SciPy, and `waveform.Timeb
 - `FindPeaks` takes a minimum for each limit, where `find_peaks` also takes a `(min, max)` range.
   It returns each peak's index and height.
   `wlen`, `rel_height` and `plateau_size` aren't supported.
-- `Envelope` keeps the Nyquist bin, which `scipy.signal.envelope` drops, and adds an RMS envelope, `EnvelopeRMS(n)`.
+- `Envelope` keeps the Nyquist bin, which `scipy.signal.envelope` drops, and adds an RMS envelope, `EnvelopeRMS(n)`,
+  and one through the peaks and troughs, `EnvelopePeak(n)`.
+- `Unwrap` compares the samples either side of a NaN, where `numpy.unwrap` gives NaN for every sample after one.
+  Its error doesn't grow with the length, where `numpy.unwrap`'s does.
+  [Accuracy](accuracy.md#where-scipy-is-off) has the figures.
 
 ### Resampling
 

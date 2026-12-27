@@ -57,6 +57,10 @@ func Mean(x []float64) (m float64, err error) {
 //
 //	m, err := dsp.TrimMean([]float64{4, 100, 5, 6, -200}, 0.2) // 5, the mean of 4, 5, 6
 //
+// Options:
+//   - TrimMeanFloor (default) rounds the number of values to cut from each end down, and
+//     TrimMeanRound rounds it to the nearest
+//
 // Units:
 //   - proportion is a decimal fraction, from 0 to 0.5
 //   - m is in x's unit
@@ -145,6 +149,10 @@ func RMS(x []float64) (rms float64, err error) {
 // It reorders a copy, so x keeps its order.
 //
 //	median, err := dsp.Percentile(x, 50)
+//
+// Options:
+//   - PercentileLinear (default) puts 0 and 100 percent at the smallest and largest samples, and
+//     PercentileHazen puts them half a sample beyond, so percentiles near either end are the end sample
 //
 // Units:
 //   - p is a percentage

@@ -18,6 +18,14 @@ import (
 //	b, a, err := f.BA()
 //	y, err := dsp.FiltFilt(b, a, x)
 //
+// Options:
+//   - PadLen sets how many samples are added past each end, 3·max(len(a), len(b)) by default
+//   - MATLABPadLen uses MATLAB's number instead, 3 times the filter's order
+//   - PaddingOdd (default) reflects x through its end samples,
+//     PaddingEven mirrors it about them,
+//     PaddingConstant repeats them, and
+//     PaddingNone adds nothing
+//
 // Units:
 //   - b and a are dimensionless
 //   - y is in x's unit
@@ -53,6 +61,15 @@ func FiltFilt(b, a, x []float64, opts ...FiltOption) (y []float64, err error) {
 // and with BySection each section is in turn, same as MATLAB:
 //
 //	y, err := dsp.SOSFiltFilt(sos, x, dsp.BySection(), dsp.MATLABPadLen()) // same as MATLAB filtfilt(sos, 1, x)
+//
+// Options:
+//   - PadLen sets how many samples are added past each end, 3·ntaps by default
+//   - MATLABPadLen uses MATLAB's number instead, 3 times the filter's order
+//   - PaddingOdd (default) reflects x through its end samples,
+//     PaddingEven mirrors it about them,
+//     PaddingConstant repeats them, and
+//     PaddingNone adds nothing
+//   - BySection filters each section forward and backward in turn, where the default is the whole cascade
 //
 // Units:
 //   - sos is dimensionless

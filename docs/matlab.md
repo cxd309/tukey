@@ -245,6 +245,10 @@ The noise functions take a length `n` rather than sample times.
 | `interp1(x, y, xi, 'previous')`                                   | `dsp.Interp1(x, y, xi, dsp.InterpolatePrevious())`                                               |
 | `interp1(x, y, xi, 'next')`                                       | `dsp.Interp1(x, y, xi, dsp.InterpolateNext())`                                                   |
 | `interp1(x, y, xi, 'nearest')`                                    | `dsp.Interp1(x, y, xi, dsp.InterpolateNearest())`                                                |
+| `interp1(x, y, xi, 'pchip')`                                      | `dsp.Interp1(x, y, xi, dsp.InterpolatePCHIP(), dsp.ExtrapolateCurve())`                          |
+| `interp1(x, y, xi, 'spline')`                                     | `dsp.Interp1(x, y, xi, dsp.InterpolateSpline(), dsp.ExtrapolateCurve())`                         |
+| `interp1(x, y, xi, 'makima')`                                     | `dsp.Interp1(x, y, xi, dsp.InterpolateMakima(), dsp.ExtrapolateCurve())`                         |
+| `interp1(x, y, xi, 'spline', NaN)`                                | `dsp.Interp1(x, y, xi, dsp.InterpolateSpline())`                                                 |
 | `interp1(x, y, xi, 'linear', 'extrap')`                           | `dsp.Interp1(x, y, xi, dsp.ExtrapolateLinear())`                                                 |
 | `interp1(x, y, xi, 'linear', v)`                                  | `dsp.Interp1(x, y, xi, dsp.ExtrapolateConstant(v))`                                              |
 | `F = griddedInterpolant(x, y, 'linear', 'nearest')`, then `F(xi)` | `dsp.Interp1(x, y, xi, dsp.ExtrapolateNearest())`                                                |
@@ -269,6 +273,9 @@ The noise functions take a length `n` rather than sample times.
 | `y = hilbert(x)`                                                  | `y := dsp.Hilbert(x)`                                                                            |
 | `[up, lo] = envelope(x)`                                          | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeAnalytic())`                                         |
 | `[up, lo] = envelope(x, n, 'rms')`                                | `up, lo, err := dsp.Envelope(x, dsp.EnvelopeRMS(n))`                                             |
+| `[up, lo] = envelope(x, n, 'peak')`                               | `up, lo, err := dsp.Envelope(x, dsp.EnvelopePeak(n+1))`                                          |
+| `q = unwrap(p)`                                                   | `unwrapped, err := dsp.Unwrap(p)`                                                                |
+| `q = unwrap(p, cutoff)`                                           | `unwrapped, err := dsp.Unwrap(p, dsp.UnwrapThreshold(cutoff))`                                   |
 | `[istart, istop, dist] = findsignal(data, signal)`                | `match, err := dsp.FindSignal(data, signal)`, then `match.Start`, `match.Stop`, `match.Distance` |
 
 #### Differences to note:
@@ -284,7 +291,10 @@ The noise functions take a length `n` rather than sample times.
   MATLAB's `'MinPeakDistance', d` keeps peaks more than d apart, so it's `MinPeakDistance(d+1)`.
   `findpeaks` errors for fewer than 3 samples, where tukey returns no peaks.
   `'SortStr'`, `'NPeaks'` and `'WidthReference'` aren't supported yet.
-- `Envelope` supports MATLAB's analytic and RMS envelopes, not `'peak'` or an FIR Hilbert filter.
+- `Envelope` supports MATLAB's analytic, RMS and peak envelopes, not an FIR Hilbert filter.
+  `envelope`'s `'peak'` keeps peaks more than n apart, and `EnvelopePeak(n)` at least n apart, so it's `EnvelopePeak(n+1)`.
+  For an n as long as the signal, `envelope` ignores every peak and `EnvelopePeak` keeps the highest.
+- `Unwrap` also works in other units, such as degrees with `UnwrapPeriod(360)`, where `unwrap` is always in radians.
 - `FindSignal` gives the exact distance of the closest window, where `findsignal` rounds,
   so its perfect matches can be up to 2^-29 rather than 0.
   `SearchFast()` rounds the same way as MATLAB.
@@ -292,7 +302,8 @@ The noise functions take a length `n` rather than sample times.
 - `Interp1` needs `x` strictly increasing.
   The choice inside x's range and the choice outside it are separate options, the same as `griddedInterpolant`,
   where `interp1`'s `'extrap'` extrapolates by the method it interpolates by.
-  `'pchip'`, `'makima'` and `'spline'` aren't supported yet.
+  Outside x's range the curves give NaN by default, where `interp1` continues them, `ExtrapolateCurve()`.
+  A NaN `y` is an error for a curve, where `interp1` leaves that sample out with a warning.
 - `MovMean`, `MovMax` and `MovMin` all give NaN for a window holding a NaN, the same as `movmean`,
   and `MovOmitNaN()` leaves NaN out, which is the default for `movmax` and `movmin`.
   Windows of `[before after]` samples, `'Endpoints'` and `'SamplePoints'` aren't supported.

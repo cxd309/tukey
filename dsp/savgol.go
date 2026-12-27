@@ -23,6 +23,9 @@ import (
 //
 //	y, err := dsp.SavGolFilter(x, 21, 3) // noise smoothed, peaks kept
 //
+// Options:
+//   - SavGolDeriv returns a derivative of the fitted polynomials, where by default it's their value
+//
 // Units:
 //   - n is a number of samples
 //   - polyOrder is the polynomial's degree
