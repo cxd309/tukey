@@ -3,6 +3,7 @@ package dsp
 import (
 	"math"
 	"math/cmplx"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -79,9 +80,157 @@ func TestEnvelopeInvalid(t *testing.T) {
 	}
 }
 
-// An empty x gives empty, non-nil envelopes, with either method.
+// Peak envelopes worked out by hand, from the line through two points or the parabola through three.
+func TestEnvelopePeak(t *testing.T) {
+	cases := []struct {
+		name         string
+		x            []float64
+		n            int
+		upper, lower []float64
+	}{
+		{
+			"two peaks, continued in a line to the ends",
+			[]float64{0, 1, 3, 1, 0, 1, 2, 1}, 1,
+			[]float64{3.5, 3.25, 3, 2.75, 2.5, 2.25, 2, 1.75},
+			[]float64{0, -1.0 / 7, -4.0 / 21, -1.0 / 7, 0, 5.0 / 21, 4.0 / 7, 1},
+		},
+		{
+			"one peak, so the ends are used",
+			[]float64{0, 1, 0, 3, 0, 1, 0}, 3,
+			[]float64{0, 5.0 / 3, 8.0 / 3, 3, 8.0 / 3, 5.0 / 3, 0},
+			[]float64{0, 0, 0, 0, 0, 0, 0},
+		},
+		{
+			"no peaks, so a line between the ends",
+			[]float64{0, 1, 4, 9, 16}, 1,
+			[]float64{0, 4, 8, 12, 16},
+			[]float64{0, 4, 8, 12, 16},
+		},
+		{
+			"peaks exactly n apart are both kept",
+			[]float64{0, 5, 0, 4, 0, 5, 0}, 4,
+			[]float64{5, 5, 5, 5, 5, 5, 5},
+			[]float64{0, 0, 0, 0, 0, 0, 0},
+		},
+		{
+			"the highest is kept first, then the next highest at least n away",
+			[]float64{0, 1, 0, 5, 0, 3, 0, 6, 0}, 3,
+			[]float64{4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.25},
+			[]float64{0, 0, 0, 0, 0, 0, 0, 0, 0},
+		},
+		{
+			"a flat peak is at its first sample",
+			[]float64{0, 2, 2, 2, 0, 0, 1, 0}, 1,
+			[]float64{2.2, 2, 1.8, 1.6, 1.4, 1.2, 1, 0.8},
+			[]float64{0, 0, 0, 0, 0, 0, 0, 0},
+		},
+		{
+			"the earlier of two equal peaks closer than n",
+			[]float64{0, 2, 0, 1, 0, 0, 2, 0, 0}, 6,
+			[]float64{0, 2, 24.0 / 7, 30.0 / 7, 32.0 / 7, 30.0 / 7, 24.0 / 7, 2, 0},
+			[]float64{0, 0, 0, 0, 0, 0, 0, 0, 0},
+		},
+		{
+			"n longer than x keeps the highest peak",
+			[]float64{0, 1, 0, 3, 0, 1, 0}, 100,
+			[]float64{0, 5.0 / 3, 8.0 / 3, 3, 8.0 / 3, 5.0 / 3, 0},
+			[]float64{0, 0, 0, 0, 0, 0, 0},
+		},
+		{"constant", []float64{3, 3, 3}, 1, []float64{3, 3, 3}, []float64{3, 3, 3}},
+		{"two samples", []float64{1, 3}, 5, []float64{1, 3}, []float64{1, 3}},
+		{"one sample", []float64{-7}, 5, []float64{-7}, []float64{-7}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			given := slices.Clone(c.x)
+			upper, lower, err := Envelope(c.x, EnvelopePeak(c.n))
+			require.NoError(t, err)
+			require.Len(t, upper, len(c.x))
+			require.Len(t, lower, len(c.x))
+			assert.InDeltaSlice(t, c.upper, upper, 1e-14)
+			assert.InDeltaSlice(t, c.lower, lower, 1e-14)
+			assert.Equal(t, given, c.x, "x is unchanged")
+			for i, v := range lower {
+				assert.False(t, v == 0 && math.Signbit(v), "lower[%d] is -0", i)
+			}
+		})
+	}
+}
+
+// The envelopes go through every peak and trough exactly, and swap when x is negated.
+func TestEnvelopePeakThroughPeaks(t *testing.T) {
+	x := noise(500, 70)
+	negated := make([]float64, len(x))
+	for i, v := range x {
+		negated[i] = -v
+	}
+	for _, n := range []int{1, 7, 40} {
+		upper, lower, err := Envelope(x, EnvelopePeak(n))
+		require.NoError(t, err)
+		for _, side := range []struct{ signal, envelope []float64 }{{x, upper}, {negated, lower}} {
+			peaks, err := FindPeaks(side.signal, MATLABPeaks(), MinPeakDistance(n))
+			require.NoError(t, err)
+			require.Greater(t, len(peaks), 2)
+			for _, p := range peaks {
+				assert.Equal(t, x[p.Index], side.envelope[p.Index], "n = %d, sample %d", n, p.Index)
+			}
+		}
+		negatedUpper, negatedLower, err := Envelope(negated, EnvelopePeak(n))
+		require.NoError(t, err)
+		for i := range x {
+			assert.Equal(t, -lower[i], negatedUpper[i])
+			assert.Equal(t, -upper[i], negatedLower[i])
+		}
+	}
+}
+
+// Away from the ends, a modulated tone's envelope is its modulation.
+func TestEnvelopePeakModulatedTone(t *testing.T) {
+	x := make([]float64, 1000)
+	size := make([]float64, len(x))
+	for i := range x {
+		size[i] = 1 + 0.5*math.Sin(2*math.Pi*float64(i)/300)
+		x[i] = 5 + size[i]*math.Sin(2*math.Pi*float64(i)/23)
+	}
+	upper, lower, err := Envelope(x, EnvelopePeak(10))
+	require.NoError(t, err)
+	for i := 100; i < 900; i++ {
+		assert.InDelta(t, 5+size[i], upper[i], 0.02)
+		assert.InDelta(t, 5-size[i], lower[i], 0.02)
+	}
+}
+
+func TestEnvelopePeakInvalid(t *testing.T) {
+	for _, n := range []int{0, -1} {
+		for _, x := range [][]float64{{1, 2, 3}, nil} {
+			_, _, err := Envelope(x, EnvelopePeak(n))
+			assert.ErrorIs(t, err, ErrInvalidParameter)
+		}
+	}
+	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		for _, x := range [][]float64{{bad}, {bad, 1, 2, 1}, {1, bad, 1, 2}, {1, 2, 1, bad}} {
+			upper, lower, err := Envelope(x, EnvelopePeak(1))
+			require.ErrorIs(t, err, ErrInvalidParameter)
+			assert.ErrorContains(t, err, "EnvelopePeak needs finite samples")
+			assert.Nil(t, upper)
+			assert.Nil(t, lower)
+		}
+	}
+}
+
+func BenchmarkEnvelopePeak(b *testing.B) {
+	x := noise(100_000, 71)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, err := Envelope(x, EnvelopePeak(30)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// An empty x gives empty, non-nil envelopes, with every method.
 func TestEnvelopeEmpty(t *testing.T) {
-	for _, method := range []EnvelopeMethod{EnvelopeAnalytic(), EnvelopeRMS(3)} {
+	for _, method := range []EnvelopeMethod{EnvelopeAnalytic(), EnvelopeRMS(3), EnvelopePeak(3)} {
 		for _, x := range [][]float64{nil, {}} {
 			upper, lower, err := Envelope(x, method)
 			require.NoError(t, err)

@@ -146,6 +146,9 @@ def curve(x: np.ndarray, y: np.ndarray, xi: np.ndarray, method: str) -> np.ndarr
         yi = []
         for q in xi:
             k = int(np.clip(np.searchsorted(x, q, side="right") - 1, 0, len(h) - 1))
+            if q == x[k + 1]:  # only at the last sample, and not left to 60 digits
+                yi.append(float(y[k + 1]))
+                continue
             t = mp.mpf(float(q)) - points[k]
             c2 = (3 * d[k] - 2 * slopes[k] - slopes[k + 1]) / h[k]
             c3 = (slopes[k] + slopes[k + 1] - 2 * d[k]) / h[k] ** 2
