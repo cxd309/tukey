@@ -42,6 +42,7 @@ from dsp.peaks import (
     generate_peak_prominences,
     generate_peak_widths,
 )
+from dsp.phase import generate_unwrap
 from dsp.reductions import (
     generate_cumsum,
     generate_cumulative_trapezoid,
@@ -110,6 +111,7 @@ GENERATORS = [
     generate_peak_prominences,
     generate_peak_widths,
     generate_hilbert,
+    generate_unwrap,
     generate_envelope,
     generate_findsignal,
     generate_stft,
